@@ -1,0 +1,5 @@
+# Optional benchmark environment only; not required by the web app.
+mteb==2.27.36
+datasets==5.2.0
+pytrec-eval-terrier==0.5.11
+numpy==2.5.5
