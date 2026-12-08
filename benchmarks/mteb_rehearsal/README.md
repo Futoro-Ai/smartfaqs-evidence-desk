@@ -101,6 +101,10 @@ controls must independently retrieve candidates and then fail on missing
 exact receipts, without emitting ranked results. See `verification.json`
 and `mteb-result.json` in the new output directory.
 
+The [Benchmarks page and local reviewer runner](../../docs/BENCHMARKS.md#run-the-8342-replay-in-evidence-desk)
+invoke this same adapter in receipt mode. Manual, MCP, and WebMCP callers
+see the same progress counts, verified stage scores, and final result.
+
 The adapter is local and not registered with MTEB. Its optional live
 transport requires explicit selection with a private key file and accepts
 only the pinned public SciFact corpus and test queries. It uses the existing

@@ -30,6 +30,8 @@
 .brand h1, .panelHeader h2, .documentHeader h3 { margin: 0; letter-spacing: 0; }
 .brand h1 { font-size: 18px; line-height: 1.15; }
 .topbarStatus { gap: 7px; }
+.benchmarkLink { display: inline-flex; align-items: center; gap: 7px; padding: 6px 10px; min-height: 32px; font-size: 12px; font-weight: 700; color: #285e4c; }
+.benchmarkLink:hover { text-decoration: underline; }
 .agentStatus, .boundary { min-height: 32px; gap: 7px; padding: 6px 10px; font-size: 12px; font-weight: 650; }
 .agentStatus { border: 1px solid #d7c487; background: var(--gold-soft); color: #705311; }
 .boundary { border: 1px solid #b8cebf; background: var(--green-soft); color: #285e4c; }

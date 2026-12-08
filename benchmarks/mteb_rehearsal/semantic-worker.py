@@ -10,6 +10,8 @@ import resource
 import sys
 import time
 
+from scifact_progress import report_progress
+
 MANIFEST_BYTES = Path(__file__).with_name("semantic-model.v1.json").read_bytes()
 MANIFEST = json.loads(MANIFEST_BYTES)
 MAX_INPUT_BYTES = 64 * 1024 * 1024
@@ -223,6 +225,8 @@ def main():
                 token_count += part["inputTokenCount"]
                 multi_window += part["multiWindowDocumentCount"]
                 shard_build_ms += part["buildMs"]
+                if start + 128 < len(scoped):
+                    report_progress("index", start + 128)
             vectors = np.concatenate(all_vectors)
             parents = np.asarray(parent_ids, dtype="int32")
             receipt = {
@@ -237,6 +241,7 @@ def main():
         validate_vectors(vectors, parents, 0, len(scoped))
         if len(vectors) != receipt["windowCount"]:
             raise ValueError("invalid_semantic_cache_shape")
+        report_progress("index", len(scoped))
         partitions[source] = (scoped, vectors, parents)
         receipts.append({**receipt, "sourceHash": digest(source.encode())[:24], "cacheHit": cache_hit,
                          "cacheBytes": vectors_path.stat().st_size + parents_path.stat().st_size})

@@ -8,6 +8,7 @@ const MAX_MCP_REQUEST_BYTES = 64 * 1024;
 export type McpHttpOptions = {
   allowedOrigins?: string | readonly string[];
   allowSameOrigin?: boolean;
+  createServer?: typeof createEvidenceDeskMcpServer;
 };
 
 type OriginDecision =
@@ -180,7 +181,7 @@ export async function handleMcpPost(
 
   // A fresh server and transport per request avoids cross-client state and ID
   // collisions. JSON response mode is sufficient for this fixed synchronous set.
-  const server = createEvidenceDeskMcpServer();
+  const server = (options.createServer ?? createEvidenceDeskMcpServer)();
   const transport = new WebStandardStreamableHTTPServerTransport({
     sessionIdGenerator: undefined,
     enableJsonResponse: true,

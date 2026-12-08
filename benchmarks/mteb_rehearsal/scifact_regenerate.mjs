@@ -7,6 +7,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { buildSciFactBenchmark } from "../../scripts/benchmarks/scifact-lib.mts";
 import { fuseRefs } from "../../scripts/benchmarks/candidate-analysis-lib.mts";
 import { rankEvidenceCatalog } from "../../src/lib/evidence/ranking.ts";
+import { reportProgress } from "./scifact_progress.mjs";
 
 const sha = value => createHash("sha256").update(value).digest("hex");
 const recipe = JSON.parse(readFileSync(new URL("scifact300/recipe.json", import.meta.url)));
@@ -37,7 +38,8 @@ export function retrievePools(corpus, queries, model, python, dest, cache) {
       queries: batch.map(q => ({ sourceRef, text: q.text, excludedRefs: [] })),
     }), { flag: "wx", mode: 0o600 });
     const child = spawnSync(python, ["-B", worker, input, resolve(model), base], {
-      env: { PATH: process.env.PATH, HOME: out, TMPDIR: out, XDG_CACHE_HOME: out, TOKENIZERS_PARALLELISM: "false" },
+      env: { PATH: process.env.PATH, HOME: out, TMPDIR: out, XDG_CACHE_HOME: out, TOKENIZERS_PARALLELISM: "false",
+        EVIDENCE_DESK_PROGRESS_FILE: process.env.EVIDENCE_DESK_PROGRESS_FILE },
       stdio: ["ignore", "pipe", "inherit"], maxBuffer: 16 * 1024 * 1024,
     });
     if (child.error) throw child.error;
@@ -59,6 +61,8 @@ export function retrievePools(corpus, queries, model, python, dest, cache) {
         assert(match);
         return match[1];
       });
+      const done = start + i + 1;
+      if (done % 20 === 0 && done < queries.length) reportProgress("retrieval", done);
     }
     console.log(`Regenerated ${Object.keys(pools).length} of ${queries.length} query pools`);
   }
@@ -67,6 +71,7 @@ export function retrievePools(corpus, queries, model, python, dest, cache) {
   writeFileSync(join(out, "retrieval-lock.json"), JSON.stringify({
     queries: queries.length, documents: documents.length, pools_sha256: sha(bytes), qrels_read: false,
   }, null, 2) + "\n", { flag: "wx", mode: 0o400 });
+  reportProgress("retrieval", queries.length);
   return pools;
 }
 

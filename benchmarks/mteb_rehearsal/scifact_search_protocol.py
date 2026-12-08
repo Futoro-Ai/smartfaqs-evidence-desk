@@ -1,13 +1,18 @@
 """MTEB SearchProtocol for the frozen Evidence Desk SciFact recipe."""
 
 import argparse
+import csv
 import hashlib
+import io
 import json
+import math
 import os
 import subprocess
 from pathlib import Path
 
 from scifact_mteb import evaluate
+from scifact_progress import report_progress
+from scifact_replay import STAGES, load, metrics
 
 HERE = Path(__file__).resolve().parent
 EXPECTED_RANKINGS = "0e87dc3c7aba6bbfdb6d1a26b743403c89bbb855d47c9fe9861570ee221e12d8"
@@ -72,6 +77,9 @@ class EvidenceDeskSearch:
             json.dump(rows, file, ensure_ascii=False)
 
         env = {"PATH": os.environ.get("PATH", os.defpath), "HOME": str(self.work), "TMPDIR": str(self.work)}
+        progress = os.environ.get("EVIDENCE_DESK_PROGRESS_FILE")
+        if self.mode == "receipts" and self.searches == 1 and len(rows) == 300 and progress:
+            env["EVIDENCE_DESK_PROGRESS_FILE"] = progress
         result = subprocess.run([
             self.node, str(HERE / "scifact_search.mjs"), str(self.corpus), str(run / "queries.json"),
             str(self.model), self.python, str(self.cache), str(run), self.mode, self.transport,
@@ -116,12 +124,32 @@ def verify_offline(model, score, hits):
     return lock
 
 
+def score_stages(data, run):
+    # Score intermediate orders only after verify_offline has checked their lock.
+    raw = (data / "qrels/test.tsv").read_bytes()
+    if hashlib.sha256(raw).hexdigest() != load("recipe")["dataset"]["file_sha256"]["qrels/test.tsv"]:
+        raise ValueError("Unexpected qrels revision for stage metrics")
+    gold = {}
+    for query, doc, grade in list(csv.reader(io.StringIO(raw.decode()), delimiter="\t"))[1:]:
+        if int(grade) > 0:
+            gold.setdefault(query, set()).add(doc)
+    pools = json.loads((run / "retrieval/pools.json").read_bytes())
+    ranks = json.loads((run / "ranked/rankings-locked.json").read_bytes())
+    orders = {name: [] for name in ("retrieval", *STAGES)}
+    for query, docs in gold.items():
+        for name, order in zip(orders, [pools[query], *ranks[query]["orders"]]):
+            orders[name].append(metrics(order, docs))
+    return {name: {"ndcg10": round(math.fsum(s for _, s in rows) / len(rows), 5),
+                   "hits": [sum(r <= k for r, _ in rows) for k in (1, 5, 10)]}
+            for name, rows in orders.items()}
+
+
 def verify_query_text(model):
     ranked_run = model.last_run
     original = json.loads((ranked_run / "retrieval/pools.json").read_bytes())
     first_id = min(original, key=int)
     text = "What evidence distinguishes cold exposure from voluntary exercise?"
-    for query_id in (first_id, "novel-synthetic-query"):
+    for done, query_id in enumerate((first_id, "novel-synthetic-query"), 1):
         try:
             model.search([{"id": query_id, "text": text}], top_k=100)
         except ValueError as exc:
@@ -135,6 +163,7 @@ def verify_query_text(model):
             raise ValueError("Expected independent retrieval and no ranking on the receipt miss")
         if retrieved[query_id] == original[first_id]:
             raise ValueError("Changed query text returned the archived candidate order")
+        report_progress("controls", done)
 
 
 if __name__ == "__main__":
@@ -153,9 +182,13 @@ if __name__ == "__main__":
     score, hits = evaluate(args.data, model.work / "mteb-result.json", search_model=model)
     if model.mode == "receipts":
         lock = verify_offline(model, score, hits)
+        stage_scores = score_stages(args.data, model.last_run)
+        if stage_scores["pairwise"] != {"ndcg10": score["ndcg_at_10"], "hits": hits}:
+            raise ValueError("Stage report differs from the final MTEB score")
+        report_progress("score", 1)
         verify_query_text(model)
         with (model.work / "verification.json").open("x") as file:
-            json.dump({**lock, "ndcg_at_10": score["ndcg_at_10"], "hit1_5_10": hits,
+            json.dump({**lock, "ndcg_at_10": score["ndcg_at_10"], "hit1_5_10": hits, "stage_scores": stage_scores,
                        "changed_query_rejected": True, "novel_query_rejected": True,
                        "candidates_per_query": 100, "submission_result": False}, file, indent=2)
         print("PASS: 300 queries, 5,940 request matches, nDCG@10 0.83424; both query-text probes passed")

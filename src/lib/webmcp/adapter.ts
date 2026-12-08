@@ -21,7 +21,7 @@ export type EvidenceDeskToolResultDetail = {
 };
 
 export type WebMcpToolDescriptor = {
-  name: ToolName;
+  name: string;
   title: string;
   description: string;
   inputSchema: Record<string, unknown>;
