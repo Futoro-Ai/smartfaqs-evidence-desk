@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { constants, fstatSync, openSync, closeSync, readFileSync, mkdirSync, writeFileSync, appendFileSync } from "node:fs";
 import { request } from "node:https";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { setTimeout as sleep } from "node:timers/promises";
 import { parseEnv } from "node:util";
 import { inputs } from "./scifact_dry_run.mjs";
@@ -121,10 +122,10 @@ function waitForWindow(now, last, recent, weight) {
   return next;
 }
 
-async function run(dataset, dest, mode, keyFile) {
+export async function runRanking(queue, dest, mode, keyFile) {
   const fake = mode === "fake";
-  const queue = inputs(dataset);
-  assert.equal(queue.length, 300);
+  assert(queue.length > 0 && queue.length <= 300);
+  assert((fake && !keyFile) || (mode === "live" && keyFile));
   const apiKey = fake ? null : privateKey(keyFile);
   mkdirSync(dest, { mode: 0o700 });
   const save = (name, v) => writeFileSync(join(dest, name), JSON.stringify(v) + "\n", { mode: 0o600, flag: "wx" });
@@ -218,7 +219,7 @@ async function run(dataset, dest, mode, keyFile) {
     receipt.ranking_sha256 = sha(JSON.stringify(results) + "\n");
     receipt.fallbacks = Object.fromEntries(["full", "source", "pairwise"].map(s => [s,
       Object.values(results).filter(r => r[s + "_fallback"]).length]));
-    if (fake) assert.deepEqual(receipt.fallbacks, {full: 0, source: 0, pairwise: 300});
+    if (fake) assert.deepEqual(receipt.fallbacks, {full: 0, source: 0, pairwise: queue.length});
     save("rankings-locked.json", results);
   }
   save("execution.json", receipt);
@@ -226,8 +227,12 @@ async function run(dataset, dest, mode, keyFile) {
   if (stop) process.exitCode = 2;
 }
 
-const [mode, dataset, dest, keyFile, ...rest] = process.argv.slice(2);
-assert(dataset && dest && !rest.length && ((mode === "fake" && !keyFile) || (mode === "live" && keyFile)));
 assert.equal(waitForWindow(500, 496, [{at: 0, weight: 45000}, {at: 496, weight: 45000}], 45000), 1000);
 assert.equal(waitForWindow(500, 496, [], 0), 640);
-await run(dataset, dest, mode, keyFile);
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const [mode, dataset, dest, keyFile, ...rest] = process.argv.slice(2);
+  assert(dataset && dest && !rest.length && ((mode === "fake" && !keyFile) || (mode === "live" && keyFile)));
+  const queue = inputs(dataset);
+  assert.equal(queue.length, 300);
+  await runRanking(queue, dest, mode, keyFile);
+}

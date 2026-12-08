@@ -18,6 +18,7 @@ independent holdout, or an accepted leaderboard result.
 | Synthetic rehearsal | Exercises the evaluator and reviewer report with two invented queries | Same optional Python environment |
 | Reproduction dry run | Rebuilds archived JEV request batches and rehearses all three stages | Node.js 22 and the local public dataset; no credentials or network |
 | Exact receipt replay (83.42) | Rebuilds retrieval from the corpus, then reconstructs all 5,940 requests and reuses only exact-match judgments | Pinned local dataset, BGE model and original run receipts; no JEV key |
+| MTEB SearchProtocol | Lets MTEB supply the corpus and query text, rebuilds retrieval and reranks during evaluation | Same inputs for offline verification; no JEV key |
 | Live reproduction | Collects new provider judgments against the frozen candidates | Separate authorization, private JEV key, local public dataset |
 
 ## Reproduce 83.42 from the corpus without JEV
@@ -74,6 +75,38 @@ This demonstrates reproducible retrieval and ranking with **recorded**
 judgments. It does not demonstrate that the provider would repeat its
 judgments live. The [submission draft](submission/README.md) documents prior
 test-set inspection and the historical 20-query batching exception.
+
+### Verify the MTEB SearchProtocol adapter
+
+With the same dependencies, model weights, dataset and receipts prepared
+above, run the adapter through the pinned MTEB evaluator:
+
+```sh
+"$scratch/mteb/bin/python" -B "$bench/scifact_search_protocol.py" \
+  "$DATA" "$scratch/model" "$scratch/bge/bin/python" "$scratch/mteb-search" \
+  --receipts "$ORIGINAL_RUN"
+```
+
+`EvidenceDeskSearch.index()` receives the corpus from MTEB; the Node worker
+builds its BM25F and BGE indexes on the first `search()` call. `search()`
+receives the text of MTEB's 300 queries and builds the candidate pools and
+three JEV stages before returning scores for up to 100 ranked documents
+per query. It rejects supplied `top_ranked` candidates and does not receive
+the evaluator's relevance judgments or read a saved ranking by query ID.
+Rankings are locked before they are returned for scoring.
+
+The offline verifier expects the exact ordered-pool and ranking hashes, all
+5,940 request matches, and 0.83424 nDCG@10. Its changed-text and novel-ID
+controls must independently retrieve candidates and then fail on missing
+exact receipts, without emitting ranked results. See `verification.json`
+and `mteb-result.json` in the new output directory.
+
+The adapter is local and not registered with MTEB. Its optional live
+transport requires explicit selection with a private key file and accepts
+only the pinned public SciFact corpus and test queries. It uses the existing
+JEV 1.13 runner and request/spend limits. A fresh live evaluation and any
+upstream submission are separate decisions; receipt mode cannot make live
+calls.
 
 ## Quick start: historical 83.13 replay
 

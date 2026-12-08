@@ -63,11 +63,13 @@ export function* prepareQuery(id, query, row, corpus) {
   const fullGroup = (docs, globalKeys = false) => full(docs, docs.map((d, i) => numbered(globalKeys ? row.pool.indexOf(d) : i)));
   assert.equal(row.pool.length, 100);
   assert.equal(new Set(row.pool).size, 100);
-  assert.equal(row.scores.length, 100);
-  assert(row.scores.every(x => Number.isFinite(x) && x >= 0 && x <= 1));
   const groups = pack(row.pool, [docs => fullGroup(docs, true)]);
   const fullJobs = groups.map(docs => fullGroup(docs));
   const fullResults = yield fullJobs;
+  if (!fullResults) {
+    assert.equal(row.scores.length, 100);
+    assert(row.scores.every(x => Number.isFinite(x) && x >= 0 && x <= 1));
+  }
   // Recorded values stand in for the provider. The next stage uses that stage's output, not an archived order.
   const fullFallback = fullResults?.some(x => !x) ?? false;
   const relevance = fullResults ? Object.fromEntries(groups.flatMap((docs, g) =>
@@ -104,7 +106,7 @@ export function* prepareQuery(id, query, row, corpus) {
   const pairJobs = pack(pairs, directions.map(reverse => units => pairBody(units, reverse)))
     .flatMap(units => directions.map(reverse => pairBody(units, reverse)));
   const pairResults = yield pairJobs;
-  const votes = new Map(row.pairs.map(([a, b, forward, reverse]) => [a + ":" + b, [forward, reverse]]));
+  const votes = !pairResults && new Map(row.pairs.map(([a, b, forward, reverse]) => [a + ":" + b, [forward, reverse]]));
   if (!pairResults) assert.equal(votes.size, 45);
   const oriented = pairResults && directions.map(reverse => Object.assign({}, ...pairResults.filter((_, i) => directions[i % 2] === reverse)));
   const points = Object.fromEntries(shortlist.map(doc => [doc, 0]));
