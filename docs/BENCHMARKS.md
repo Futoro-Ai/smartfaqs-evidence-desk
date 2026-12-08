@@ -37,6 +37,68 @@ public corpus using recorded judgments, with no provider calls. The recipe
 was developed after inspecting the public test set; this is not a zero-shot
 or accepted leaderboard result.
 
+## Run the 83.42 replay in Evidence Desk
+
+Use a clean Evidence Desk checkout with Node 22 and `npm ci`. Follow the
+[reviewer package setup](../benchmarks/mteb_rehearsal/README.md#reproduce-8342-from-the-corpus-without-jev)
+to prepare the pinned dataset, local BGE model, two Python environments,
+and the two original receipt files (`execution.json` and `requests.jsonl`).
+Those receipts are required for this replay and are not shipped in Git.
+No JEV key or live service is needed. Input setup can download public files;
+the replay itself does not call JEV.
+
+Create a local JSON configuration with absolute paths. Use an existing,
+private output directory outside the checkout; the runner creates a new
+subdirectory for each replay. Keep the configuration and outputs out of Git.
+
+```json
+{
+  "dataset": "/absolute/scifact",
+  "model": "/absolute/bge-model",
+  "mtebPython": "/absolute/mteb/bin/python",
+  "bgePython": "/absolute/bge/bin/python",
+  "receipts": "/absolute/locked-run",
+  "output": "/absolute/private-review-output"
+}
+```
+
+```sh
+npm run build
+npm run benchmark:reviewer -- /absolute/reviewer.json
+```
+
+- **Manual:** Open [Benchmarks](http://127.0.0.1:3113/benchmarks) and select
+  **Run offline replay**. Watch the seven stages and compare each ranking
+  stage's nDCG@10 and Hit@1/5/10 when verification completes.
+- **MCP:** Add the local Streamable HTTP URL
+  `http://127.0.0.1:3113/mcp/benchmarks` to your MCP client. In Codex,
+  `codex mcp add evidence-desk-benchmarks --url http://127.0.0.1:3113/mcp/benchmarks`
+  is the equivalent optional setup. This endpoint is separate from the public
+  evidence tools.
+- **WebMCP:** Open the same Benchmarks page in a browser with WebMCP
+  enabled. Tools register on that page while the local runner is available.
+  Use the manual path if the browser does not support WebMCP.
+
+For either agent path, call `start_scifact_replay` with `{}`, then poll
+`get_scifact_replay` with the returned `run.id` as `runId`. The tools
+cannot accept a key, input path, custom command, model choice, or live mode.
+There is one replay at a time; simultaneous starts join it. Use the exact
+loopback URL (not a proxy or tunnel). An optional port after the configuration
+path changes the port for both the page and MCP endpoint.
+
+The runner reports **verified** only after checking all 300 regenerated
+candidate pools, all 5,940 request hashes, the ranking lock, the pinned
+MTEB score, and two rejected-query controls. Expected nDCG@10 is **83.42**
+on the 0–100 display scale, with **219 / 271 / 286** Hits out of 300.
+The UI and tools show only aggregate counts and scores. The full reports
+and diagnostics stay in `<output>/<run-id>/replay/` and
+`<output>/<run-id>/runner.log`. The page and tools show the latest run
+in the current server session; the files survive a restart.
+
+Stop the local server when finished. The hosted app cannot start the runner.
+An offline replay does not demonstrate fresh provider reproducibility
+or authorize a leaderboard submission.
+
 A committed ten-query synthetic handbook set exercises text, tables, nested
 sections, and two questions that require both passages. Run it with
 `npm run benchmark:northstar`. The fixed gold labels are in

@@ -11,11 +11,13 @@ import {
   Download,
   FileSearch,
   FileText,
+  FlaskConical,
   Search,
   ShieldCheck,
   TableProperties,
   X,
 } from "lucide-react";
+import Link from "next/link";
 import { FormEvent, useEffect, useMemo, useState } from "react";
 
 import { evidenceChunks, knowledgeSources } from "@/data/evidenceCatalog";
@@ -347,6 +349,7 @@ export default function Home() {
           <div><p className={styles.eyebrow}>SmartFAQs</p><h1>Evidence Desk</h1></div>
         </div>
         <div className={styles.topbarStatus}>
+          <Link href="/benchmarks" className={styles.benchmarkLink}><FlaskConical size={16} aria-hidden="true" /> Benchmarks</Link>
           <div className={styles.agentStatus}><Bot size={16} aria-hidden="true" /><span>{webMcpStatus}</span></div>
           <div className={styles.boundary}><ShieldCheck size={16} aria-hidden="true" /><span>Synthetic public demo data</span></div>
         </div>

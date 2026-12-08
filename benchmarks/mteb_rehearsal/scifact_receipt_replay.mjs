@@ -4,6 +4,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { prepareQuery } from "./scifact_dry_run.mjs";
+import { reportProgress } from "./scifact_progress.mjs";
 
 const stages = ["full_text", "source_grade", "pairwise"];
 const expected = [1899, 601, 3440];
@@ -71,9 +72,10 @@ export function replayReceipts(queue, archive, output, poolHashes = {}) {
   const matched = {};
   for (const [i, stage] of stages.entries()) {
     const before = seq;
-    for (const q of state) {
+    for (const [j, q] of state.entries()) {
       assert(!q.step.done && q.step.value.length > 0);
       q.answers = q.step.value.map(body => judgmentFor(++seq, stage, q.id, body));
+      if ((j + 1) % 20 === 0 && j + 1 < state.length) reportProgress(stage, seq - before);
     }
     matched[stage] = seq - before;
     assert.equal(matched[stage], expected[i]);
@@ -82,6 +84,7 @@ export function replayReceipts(queue, archive, output, poolHashes = {}) {
       delete q.answers;
     }
     console.log(JSON.stringify({ stage, exact_hash_matches: matched[stage] }));
+    if (stage !== "pairwise") reportProgress(stage, matched[stage]);
   }
   assert.equal(seq, dispatch.size);
   const results = Object.fromEntries(state.map(q => {
@@ -108,6 +111,7 @@ export function replayReceipts(queue, archive, output, poolHashes = {}) {
   save("execution.json", executionBytes);
   save("requests.jsonl", requestBytes);
   console.log(JSON.stringify({ locked: sha(locked), total_matched: seq }));
+  reportProgress("pairwise", matched.pairwise);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
