@@ -1,6 +1,6 @@
 # Evidence Desk: SciFact submission candidate
 
-**Local draft, not submitted or accepted.** Proposed entry: Evidence Desk (hybrid retrieval + JEV 1.13). This is the full ranking system, not a standalone JEV embedding model. The measured task is English text retrieval on the public BEIR SciFact test split, not SciFact stance/rationale verification or a full BEIR/MTEB suite average.
+**Draft for review, not submitted to or accepted by MTEB.** Proposed entry: Evidence Desk (hybrid retrieval + JEV 1.13). This is the full ranking system, not a standalone JEV embedding model. The measured task is English text retrieval on the public BEIR SciFact test split, not SciFact stance/rationale verification or a full BEIR/MTEB suite average.
 
 ## Result of record
 
@@ -28,6 +28,15 @@ receipts. The Evidence Desk checkout's `benchmarks/mteb_rehearsal/README.md`
 contains the corpus-to-score walkthrough, which uses those receipts to
 regenerate and verify the rankings instead. Neither check obtains new JEV
 judgments.
+
+**Data attribution.** The historical `scifact300/evaluation.json` fixture
+reformats the 339 positive query/document links from the pinned BEIR SciFact
+`qrels/test.tsv` into JSON, without changing which pairs are relevant. It
+adds Evidence Desk ranking hashes and fallback flags. SciFact is by
+[David Wadden et al. (EMNLP 2020)](https://aclanthology.org/2020.emnlp-main.609/);
+the [upstream annotation license](https://github.com/allenai/scifact/blob/master/LICENSE.md)
+is [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+The fixture does not include claim text, abstract text, or rationale sentences.
 
 Run these commands from the extracted package root. No provider key or application install is needed. The dataset and optional dependencies are not redistributed; obtaining them may require internet access. Once present, the rescore is offline.
 
@@ -65,7 +74,7 @@ The cap in this runner is $10.60, max seven requests/sec, zero retries. Stop on 
 
 **Proposed description:** We report a fresh nDCG@10 of 0.83424 for Evidence Desk on 300 public SciFact test queries. JEV scored and reordered precomputed hybrid candidates; MTEB 2.27.36 scored the locked final rankings against unchanged official qrels. We inspected public queries, judgments and errors during system development, including a rank-selected pilot that affected request packing. We do not claim zero-shot or untouched-test performance. The package provides an offline rescore and a separately costed API-backed ranking recipe.
 
-**Before any upload:**
+**Before any MTEB submission:**
 1. Confirm with maintainers how to classify the inspected split, frozen first-stage candidates, and API-backed multi-stage search protocol. In particular, ask whether they require fresh retrieval from the corpus, a registered runnable search loader, or a non-zero-shot/experiment designation. Do not omit the prior-inspection disclosure if the entry is renamed or reclassified.
-2. Confirm author/contact, reference, and immutable public implementation revision. `EvidenceDesk/jev113-live` and `scifact-v1` are the local identifiers used by the evaluator, not an upstream registration or published Git tag. The [project repository](https://github.com/Futoro-Ai/smartfaqs-evidence-desk) is a proposed reference; the uncommitted reviewer sources are identified by their hashes, not by a claim they are already available upstream. The draft cache metadata has no registered loader and does not certify the proprietary provider's training datasets or license.
+2. Confirm author/contact, reference, and immutable public implementation revision. `EvidenceDesk/jev113-live` and `scifact-v1` are local evaluator identifiers, not an upstream registration or published Git tag. Use the [project repository](https://github.com/Futoro-Ai/smartfaqs-evidence-desk) and the exact reviewed commit as the proposed reference. The archive hashes identify the packaged files. The draft cache metadata has no registered loader and does not certify the proprietary provider's training datasets or license.
 3. Follow [MTEB model registration](https://docs.mteb.org/contributing/adding_a_model/) and [result submission](https://docs.mteb.org/contributing/submitting_results/) after maintainer guidance and explicit owner authorization. Include the disclosure in both the implementation/model description and the results PR. Only the verified native result and approved metadata belong in the upstream results tree; this entire archive is reviewer material. No push, PR, credentials, or submission command is required to inspect this draft.

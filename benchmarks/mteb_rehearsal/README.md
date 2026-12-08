@@ -2,6 +2,10 @@
 
 For the fresh **83.42** run, see the [local MTEB submission draft](submission/README.md).
 Build its reviewer archive with `python3 -B build_scifact_submission.py /path/to/original-live-run /path/to/new-package.zip`. No provider call or upstream submission is made.
+The Git tree contains a compact historical fixture of candidate IDs, ranking
+judgments and [attributed public relevance links](submission/README.md#reproduce-the-score-without-jev).
+The claims, abstracts, model weights, raw live receipts and generated reviewer
+archive are not checked in.
 
 **Frozen JEV 1.13 cached replay: 83.13 nDCG@10.** This is a reconstruction of
 saved decisions on BEIR SciFact, not a fresh retrieval or provider run, an
