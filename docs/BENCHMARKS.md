@@ -31,6 +31,12 @@ first download and reuse. Reports also fingerprint the ranking, evaluator,
 adapter, and runner source files, so results from a dirty checkout remain
 distinguishable from results at a clean commit.
 
+The [SciFact reviewer package](../benchmarks/mteb_rehearsal/README.md) documents
+the separate JEV 1.13 run and how to reproduce **83.42 nDCG@10** from the
+public corpus using recorded judgments, with no provider calls. The recipe
+was developed after inspecting the public test set; this is not a zero-shot
+or accepted leaderboard result.
+
 A committed ten-query synthetic handbook set exercises text, tables, nested
 sections, and two questions that require both passages. Run it with
 `npm run benchmark:northstar`. The fixed gold labels are in

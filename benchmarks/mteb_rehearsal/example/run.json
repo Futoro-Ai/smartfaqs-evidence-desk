@@ -1,0 +1,153 @@
+{
+  "schema_version": 1,
+  "mode": "synthetic_offline_rehearsal",
+  "submission_result": false,
+  "mteb_version": "2.27.36",
+  "provider_calls": 0,
+  "provider_cost_usd": 0,
+  "queries": {
+    "A": [
+      {
+        "stage": "retrieve",
+        "explanation": "Keep up to four matching documents; prefer title overlap.",
+        "order": [
+          "A0",
+          "A1",
+          "A2",
+          "A3"
+        ],
+        "elapsed_ms": 0.026
+      },
+      {
+        "stage": "score_abstracts",
+        "explanation": "Fake score: count distinct query words in each body.",
+        "order": [
+          "A1",
+          "A2",
+          "A3",
+          "A0"
+        ],
+        "elapsed_ms": 0.012,
+        "scores": {
+          "A0": 0,
+          "A1": 2,
+          "A2": 2,
+          "A3": 2
+        }
+      },
+      {
+        "stage": "select_sources",
+        "explanation": "Prefer observations, retain incoming ties, select three.",
+        "order": [
+          "A2",
+          "A3",
+          "A1",
+          "A0"
+        ],
+        "elapsed_ms": 0.007,
+        "grades": {
+          "A1": 0,
+          "A2": 1,
+          "A3": 1,
+          "A0": 0
+        },
+        "selected": [
+          "A2",
+          "A3",
+          "A1"
+        ]
+      },
+      {
+        "stage": "pairwise_order",
+        "explanation": "Compare both orientations; any abstention restores source order.",
+        "order": [
+          "A3",
+          "A2",
+          "A1",
+          "A0"
+        ],
+        "elapsed_ms": 0.027,
+        "abstained_pairs": 0,
+        "fallback": false,
+        "wins": {
+          "A2": 1,
+          "A3": 2,
+          "A1": 0
+        }
+      }
+    ],
+    "V": [
+      {
+        "stage": "retrieve",
+        "explanation": "Keep up to four matching documents; prefer title overlap.",
+        "order": [
+          "V0",
+          "V1",
+          "V2",
+          "V3"
+        ],
+        "elapsed_ms": 0.016
+      },
+      {
+        "stage": "score_abstracts",
+        "explanation": "Fake score: count distinct query words in each body.",
+        "order": [
+          "V1",
+          "V2",
+          "V3",
+          "V0"
+        ],
+        "elapsed_ms": 0.007,
+        "scores": {
+          "V0": 0,
+          "V1": 2,
+          "V2": 2,
+          "V3": 2
+        }
+      },
+      {
+        "stage": "select_sources",
+        "explanation": "Prefer observations, retain incoming ties, select three.",
+        "order": [
+          "V2",
+          "V3",
+          "V1",
+          "V0"
+        ],
+        "elapsed_ms": 0.002,
+        "grades": {
+          "V1": 0,
+          "V2": 1,
+          "V3": 1,
+          "V0": 0
+        },
+        "selected": [
+          "V2",
+          "V3",
+          "V1"
+        ]
+      },
+      {
+        "stage": "pairwise_order",
+        "explanation": "Compare both orientations; any abstention restores source order.",
+        "order": [
+          "V2",
+          "V3",
+          "V1",
+          "V0"
+        ],
+        "elapsed_ms": 0.025,
+        "abstained_pairs": 1,
+        "fallback": true,
+        "wins": {
+          "V2": 1,
+          "V3": 1,
+          "V1": 0
+        }
+      }
+    ]
+  },
+  "metric": "ndcg_at_10",
+  "value": 0.81546,
+  "evaluator_artifact": "mteb-result.json"
+}

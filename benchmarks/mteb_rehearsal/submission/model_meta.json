@@ -1,0 +1,31 @@
+{
+  "name": "EvidenceDesk/jev113-live",
+  "revision": "scifact-v1",
+  "reference": "https://github.com/Futoro-Ai/smartfaqs-evidence-desk",
+  "loader": null,
+  "languages": [
+    "eng-Latn"
+  ],
+  "release_date": null,
+  "open_weights": false,
+  "public_training_code": null,
+  "public_training_data": null,
+  "training_datasets": null,
+  "framework": [
+    "API"
+  ],
+  "model_type": [
+    "hybrid"
+  ],
+  "modalities": [
+    "text"
+  ],
+  "output_dtypes": null,
+  "n_parameters": null,
+  "memory_usage_mb": null,
+  "max_tokens": null,
+  "embed_dim": null,
+  "license": null,
+  "similarity_fn_name": null,
+  "use_instructions": true
+}
