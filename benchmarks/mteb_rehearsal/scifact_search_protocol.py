@@ -1,0 +1,161 @@
+"""MTEB SearchProtocol for the frozen Evidence Desk SciFact recipe."""
+
+import argparse
+import hashlib
+import json
+import os
+import subprocess
+from pathlib import Path
+
+from scifact_mteb import evaluate
+
+HERE = Path(__file__).resolve().parent
+EXPECTED_RANKINGS = "0e87dc3c7aba6bbfdb6d1a26b743403c89bbb855d47c9fe9861570ee221e12d8"
+EXPECTED_POOLS = "4da669e6b718ee4fb4c3c3ef59b98b6c923dcb3daa75c3c85d55b4f851d56ce9"
+
+
+class EvidenceDeskSearch:
+    """Build rankings from MTEB rows. Receipt mode never imports the live transport."""
+
+    def __init__(self, work, bge, python, *, receipts=None, live_key_file=None, node="node"):
+        if (receipts is None) == (live_key_file is None):
+            raise ValueError("Select exactly one explicit transport")
+        self.work = Path(work).resolve()
+        self.work.mkdir(mode=0o700)
+        self.model = Path(bge).resolve()
+        self.python = str(Path(python).absolute())
+        self.node = str(node)
+        self.mode = "receipts" if receipts is not None else "live"
+        self.transport = str(Path(receipts or live_key_file).absolute())
+        self.cache = self.work / "index"
+        self.cache.mkdir(mode=0o700)
+        self.corpus = None
+        self.searches = 0
+        self.last_run = None
+
+    @property
+    def mteb_model_meta(self):
+        from mteb.models import ModelMeta
+
+        suffix = "offline-receipts" if self.mode == "receipts" else "live"
+        return ModelMeta.create_empty().model_copy(update={
+            "name": f"EvidenceDesk/scifact-search-{suffix}",
+            "revision": "jev113-recipe-v1",
+        })
+
+    def index(self, corpus, **_):
+        if self.corpus is not None:
+            raise ValueError("Use a new search instance to index another corpus")
+        # The Node worker builds the lexical index and the cached BGE index lazily.
+        rows = [{"_id": row["id"], "title": row["title"], "text": row["text"]} for row in corpus]
+        self.ids = {row["_id"] for row in rows}
+        if len(rows) != 5183 or len(self.ids) != len(rows):
+            raise ValueError("Expected the 5,183 unique SciFact documents")
+        self.corpus = self.work / "corpus.json"
+        with self.corpus.open("x") as file:
+            json.dump(rows, file, ensure_ascii=False)
+
+    def search(self, queries, *, top_k, top_ranked=None, **_):
+        if self.corpus is None or top_ranked is not None:
+            raise ValueError("Index the corpus first; full retrieval does not accept candidate pools")
+        if not isinstance(top_k, int) or top_k < 1:
+            raise ValueError("top_k must be a positive integer")
+        if self.mode == "live" and self.searches:
+            raise ValueError("Only one live search is allowed per explicit run")
+        rows = [{"_id": row["id"], "text": row["text"]} for row in queries]
+        if not 1 <= len(rows) <= 300 or len({row["_id"] for row in rows}) != len(rows):
+            raise ValueError("Expected one SciFact batch of up to 300 unique queries")
+        self.searches += 1
+        run = self.work / f"search-{self.searches}"
+        run.mkdir(mode=0o700)
+        with (run / "queries.json").open("x") as file:
+            json.dump(rows, file, ensure_ascii=False)
+
+        env = {"PATH": os.environ.get("PATH", os.defpath), "HOME": str(self.work), "TMPDIR": str(self.work)}
+        result = subprocess.run([
+            self.node, str(HERE / "scifact_search.mjs"), str(self.corpus), str(run / "queries.json"),
+            str(self.model), self.python, str(self.cache), str(run), self.mode, self.transport,
+        ], env=env, capture_output=True, text=True, timeout=1800)
+        if result.returncode:
+            if self.mode == "receipts" and "Exact request miss at sequence" in result.stderr:
+                raise ValueError("No exact saved JEV receipt for computed requests")
+            diagnostic = result.stderr if self.mode == "receipts" else result.stdout
+            raise RuntimeError("Evidence Desk search did not complete: " + diagnostic[-2400:])
+        if result.stdout:
+            print(result.stdout, end="", flush=True)
+        ranked = run / "ranked"
+        execution = json.loads((ranked / "execution.json").read_bytes())
+        raw = (ranked / "rankings-locked.json").read_bytes()
+        if execution["status"] != "COMPLETE" or hashlib.sha256(raw).hexdigest() != execution["ranking_sha256"]:
+            raise ValueError("Incomplete ranking or invalid lock")
+        ranks = json.loads(raw)
+        if ranks.keys() != {row["_id"] for row in rows}:
+            raise ValueError("Ranking query IDs do not match search inputs")
+        output = {}
+        for query_id, packet in ranks.items():
+            order = packet["orders"][-1]
+            if len(order) != 100 or len(set(order)) != 100 or not set(order) <= self.ids:
+                raise ValueError("Expected 100 unique ranked documents from the indexed corpus")
+            # The tournament's ordering is authoritative; MTEB needs monotone scores.
+            output[query_id] = {doc: float(len(order) - rank)
+                                for rank, doc in enumerate(order[:top_k])}
+        self.last_run = run
+        return output
+
+
+def verify_offline(model, score, hits):
+    run = model.last_run
+    if model.searches != 1 or run is None:
+        raise ValueError("Expected a single corpus-driven SciFact search")
+    lock = json.loads((run / "ranked/replay-lock.json").read_bytes())
+    if (lock["queries"], lock["total_matched"], lock["missing"], lock["unused"],
+            lock["live_calls_this_replay"], lock["ranking_sha256"], lock["regenerated_test_pools_sha256"],
+            score["ndcg_at_10"], hits) != (
+            300, 5940, 0, 0, 0, EXPECTED_RANKINGS, EXPECTED_POOLS, 0.83424, [219, 271, 286]):
+        raise ValueError("Offline SearchProtocol replay differs from the frozen run")
+    return lock
+
+
+def verify_query_text(model):
+    ranked_run = model.last_run
+    original = json.loads((ranked_run / "retrieval/pools.json").read_bytes())
+    first_id = min(original, key=int)
+    text = "What evidence distinguishes cold exposure from voluntary exercise?"
+    for query_id in (first_id, "novel-synthetic-query"):
+        try:
+            model.search([{"id": query_id, "text": text}], top_k=100)
+        except ValueError as exc:
+            if str(exc) != "No exact saved JEV receipt for computed requests":
+                raise
+        else:
+            raise ValueError("Changed query unexpectedly received saved judgments")
+        probe = model.work / f"search-{model.searches}"
+        retrieved = json.loads((probe / "retrieval/pools.json").read_bytes())
+        if list(retrieved) != [query_id] or len(retrieved[query_id]) != 100 or (probe / "ranked").exists():
+            raise ValueError("Expected independent retrieval and no ranking on the receipt miss")
+        if retrieved[query_id] == original[first_id]:
+            raise ValueError("Changed query text returned the archived candidate order")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("data", type=Path, help="Pinned local SciFact directory")
+    parser.add_argument("bge", type=Path, help="Pinned local BGE model directory")
+    parser.add_argument("python", type=Path, help="Interpreter with the pinned BGE dependencies")
+    parser.add_argument("work", type=Path, help="New local directory for outputs")
+    parser.add_argument("--node", default="node")
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--receipts", type=Path)
+    mode.add_argument("--live-key-file", type=Path, help="Explicit live mode; can incur charges")
+    args = parser.parse_args()
+    model = EvidenceDeskSearch(args.work, args.bge, args.python, node=args.node,
+                               receipts=args.receipts, live_key_file=args.live_key_file)
+    score, hits = evaluate(args.data, model.work / "mteb-result.json", search_model=model)
+    if model.mode == "receipts":
+        lock = verify_offline(model, score, hits)
+        verify_query_text(model)
+        with (model.work / "verification.json").open("x") as file:
+            json.dump({**lock, "ndcg_at_10": score["ndcg_at_10"], "hit1_5_10": hits,
+                       "changed_query_rejected": True, "novel_query_rejected": True,
+                       "candidates_per_query": 100, "submission_result": False}, file, indent=2)
+        print("PASS: 300 queries, 5,940 request matches, nDCG@10 0.83424; both query-text probes passed")

@@ -60,7 +60,7 @@ def read_locked_run(root):
     return execution, json.loads(raw), peak
 
 
-def evaluate(data, output, locked_run=None):
+def evaluate(data, output, locked_run=None, *, search_model=None):
     recipe = load("recipe")
     scope = recipe["dataset"]
     evaluator = recipe["mteb_crosscheck"]
@@ -75,7 +75,11 @@ def evaluate(data, output, locked_run=None):
 
     docs = [json.loads(x) for x in pinned("corpus.jsonl").splitlines()]
     queries = [json.loads(x) for x in pinned("queries.jsonl").splitlines()]
-    if locked_run:
+    if search_model is not None:
+        if locked_run:
+            raise ValueError("Supply a search model or locked rankings, not both")
+        orders = None
+    elif locked_run:
         execution, rows, peak = read_locked_run(locked_run)
         orders = {q: row["orders"][-1] for q, row in rows.items()}
     else:
@@ -85,7 +89,8 @@ def evaluate(data, output, locked_run=None):
     tsv = pinned("qrels/test.tsv")
     for q, doc, relevance in list(csv.reader(io.StringIO(tsv), delimiter="\t"))[1:]:
         grades.setdefault(q, {})[doc] = int(relevance)
-    if set(grades) != set(orders) or len(orders) != scope["queries"] or len(docs) != scope["corpus_documents"]:
+    if (len(grades) != scope["queries"] or len(docs) != scope["corpus_documents"]
+            or (orders is not None and set(grades) != set(orders))):
         raise ValueError("Unexpected SciFact dataset")
 
     if (version("mteb") != evaluator["package_version"] or
@@ -126,12 +131,18 @@ def evaluate(data, output, locked_run=None):
         queries=Dataset.from_list([{"id": q["_id"], "text": q["text"]} for q in queries if q["_id"] in grades]),
         relevant_docs=grades, top_ranked=None)}}
     task.data_loaded = True
-    res, = mteb.evaluate(Replay(), task, cache=None, co2_tracker=False,
+    if search_model is not None:
+        from mteb.models import SearchProtocol
+
+        if not isinstance(search_model, SearchProtocol):
+            raise TypeError("Expected an MTEB SearchProtocol implementation")
+    res, = mteb.evaluate(search_model if search_model is not None else Replay(), task, cache=None, co2_tracker=False,
                          show_progress_bar=False, raise_error=True).task_results
     score = res.scores["test"][0]
-    hits = [round(score["hit_rate_at_" + str(k)] * len(orders)) for k in (1, 5, 10)]
-    if not locked_run and (hits != recipe["expected"]["all_300_replay"]["pairwise"]["hit1_5_10"] or
-                            round(score["ndcg_at_10"], 5) != evaluator["expected_native_ndcg_at_10"]):
+    hits = [round(score["hit_rate_at_" + str(k)] * len(grades)) for k in (1, 5, 10)]
+    if search_model is None and not locked_run and (
+            hits != recipe["expected"]["all_300_replay"]["pairwise"]["hit1_5_10"] or
+            round(score["ndcg_at_10"], 5) != evaluator["expected_native_ndcg_at_10"]):
         raise ValueError("MTEB cross-check failed")
     # Reserve a new local file; do not let the native writer overwrite an existing receipt.
     output.touch(exist_ok=False)
@@ -142,7 +153,11 @@ def evaluate(data, output, locked_run=None):
     if locked_run:
         result.update(benchmark_provider_calls=execution["requests"], rolling_peak_requests=peak,
                       ranking_sha256=execution["ranking_sha256"])
+    if search_model is not None:
+        result["mode"] = "mteb_search_protocol"
+        result["search_transport"] = search_model.mode
     print(json.dumps(result))
+    return score, hits
 
 
 if __name__ == "__main__":
