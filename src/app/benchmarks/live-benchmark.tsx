@@ -6,7 +6,7 @@ import {
   livePlan, liveStages, liveStatusTool, type LiveApproval, type LiveStatus,
 } from "@/lib/benchmarks/live-contracts";
 import { startInput } from "@/lib/benchmarks/contracts";
-import { formatNdcg10, repositoryUrl } from "@/lib/benchmarks/reference";
+import { formatNdcg10 } from "@/lib/benchmarks/reference";
 import { isWebMcpAvailable, type WebMcpModelContext } from "@/lib/webmcp/adapter";
 import styles from "./page.module.css";
 
@@ -14,8 +14,8 @@ const path = "/benchmarks/live";
 const initial: LiveStatus = { availability: "showcase", plan: livePlan, run: null };
 const statusText = {
   showcase: "Showcase only. The hosted page cannot start a live benchmark.",
-  setup_required: "Configure the local benchmark runner and a private JEV key file to enable live runs.",
-  key_unavailable: "The local JEV key file is unreadable, insecure, or missing a key.",
+  setup_required: "Run npm run benchmark:setup and start the local reviewer to enable live runs.",
+  key_unavailable: "Live runs need a readable JEV key in your private .env.local file.",
   ready: "Ready to review. No JEV requests have been made for this run.",
 };
 const failureText = {
@@ -135,15 +135,22 @@ export default function LiveBenchmark() {
         <div><dt>Runner metering cap</dt><dd>{plan.budgetUsd.toFixed(2)} USD</dd></div>
       </dl>
       <p className={styles.note}>
-        The estimate assumes about {plan.estimatedInputTokens / 1e6} million input tokens at ${plan.referenceInputPricePerMillionUsd} per million.
+        The estimate assumes about {plan.estimatedInputTokens / 1e6} million input tokens at <a href="https://typesafe.ai/pricing">${plan.referenceInputPricePerMillionUsd} per million</a>.
         {" "}A {budget} starting credit should cover one typical run at that rate. Actual usage can vary.
-        {" "}The runner starts at most {plan.maxRequestsPerSecond} requests per second and does not retry.
+        {" "}The runner starts at most {plan.maxRequestsPerSecond} requests per second and does not retry. Its cap is not a billing guarantee.
       </p>
+      <div id="jev-key" className={styles.setup}>
+        <h3>Get a JEV API key</h3>
+        <p>Visit <a href="https://typesafe.ai/" target="_blank" rel="noreferrer">TypeSafe</a> and create your own key in the <a href="https://console.typesafe.ai/keys" target="_blank" rel="noreferrer">API console</a>. If your account uses prepaid billing, <a href="https://help.typesafe.ai/articles/7771619341">add credits</a> before a paid run.</p>
+        <p>After <a href="#local-runner">local setup</a>, enter the key once as <code>TYPESAFE_API_KEY</code> in the generated <code>.env.local</code>. Leave it blank for keyless replay. Never put the key into Git, Vercel, a browser field, or an agent prompt.</p>
+        <p>Adding a key does not start a paid run. On the local page, select <strong>Run full live benchmark</strong> to review the plan. Only <strong>Approve and start</strong> sends requests to TypeSafe. The fresh score can differ from 83.42.</p>
+        <p>Local MCP and WebMCP can read the plan, progress, and result via <code>{liveStatusTool.name}</code>. They cannot approve or start a paid run.</p>
+      </div>
       {approval && (
         <fieldset className={styles.approval}>
           <legend>Approve this paid run</legend>
           <p>TypeSafe receives public SciFact claims and candidate abstracts. Your organization may be charged.
-            The recorded run made {plan.referenceRequests.toLocaleString("en-US")} requests, about 14 minutes of dispatch at full pace, excluding indexing and scoring.
+            The recorded run made {plan.referenceRequests.toLocaleString("en-US")} requests. At the runner&apos;s maximum pace, dispatch alone takes about 14 minutes, not counting indexing or scoring.
             Fresh counts and runtime can differ. No automatic retries.</p>
           <p>Estimated cost: ${plan.estimatedCostUsd.toFixed(2)}. The {budget} runner metering cap is not a billing guarantee.</p>
           <label className={styles.approvalCheck}>
@@ -195,13 +202,6 @@ export default function LiveBenchmark() {
           );
         })}
       </ol>}
-      <div className={styles.setup}>
-        <p>Use <a href={repositoryUrl + "/tree/main"}>GitHub main</a> for live runs and the <a href="#local-runner">local benchmark setup</a> for the dataset and model.
-          {" "}To enable live runs, add <code>liveKeyFile</code> to
-          {" "}<code>reviewer.json</code> with the absolute path to an owner-only file containing <code>TYPESAFE_API_KEY</code>.
-          Use <code>chmod 600</code> on that file. Do not add the key to Vercel, a browser field, or an agent prompt.</p>
-        <p>MCP and WebMCP can read <code>{liveStatusTool.name}</code> locally. Only the reviewer can approve a run from this page.</p>
-      </div>
     </section>
   );
 }

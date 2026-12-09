@@ -30,14 +30,28 @@ test("ordinary deployments show the page without enabling a runner or benchmark 
   await expect(reviewer.getByRole("link", { name: "MTEB result (SciFact.json)", exact: true })).toBeVisible();
   await expect(reviewer.getByRole("link", { name: "Pinned SearchProtocol source", exact: true })).toHaveAttribute("href", /\/blob\/[a-f0-9]{40}\//);
   await expect(page.getByRole("table", { name: "Ranking stage results" })).toContainText("83.42");
+  const disclosure = page.getByRole("region", { name: "SciFact retrieval benchmark" }).locator("#benchmark-disclosure");
+  await expect(disclosure).toContainText("83.42 is not an accepted leaderboard entry");
+  await expect(disclosure.getByRole("link", { name: "Read the full disclosure" })).toHaveAttribute("href",
+    /\/blob\/[a-f0-9]{40}\/benchmarks\/mteb_rehearsal\/submission\/README\.md#prior-inspection-and-limits$/);
+  await expect(disclosure.getByRole("link", { name: "MTEB maintainer discussion" })).toHaveAttribute("href",
+    "https://github.com/embeddings-benchmark/mteb/discussions/6150#discussioncomment-20243087");
   await expect(page.getByRole("link", { name: "reviewer setup guide" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Benchmark pipeline" })).toBeVisible();
-  await expect(page.getByText("npm run benchmark:reviewer -- /absolute/reviewer.json", { exact: false })).toBeVisible();
+  const local = page.locator("#local-runner");
+  await expect(local.getByText("npm run benchmark:setup", { exact: false })).toBeVisible();
+  await expect(local.getByText("npm run benchmark:reviewer", { exact: false })).toBeVisible();
+  await expect(local.getByRole("link", { name: "GitHub main", exact: true })).toHaveAttribute("href",
+    "https://github.com/Futoro-Ai/smartfaqs-evidence-desk/tree/main");
+  await expect(local.getByRole("link", { name: "set up a JEV key" })).toHaveAttribute("href", "#jev-key");
+  await expect(local.getByText("start_scifact_replay", { exact: true })).toBeVisible();
+  await expect(local.getByText("get_scifact_replay", { exact: true })).toBeVisible();
+  await expect(page.getByText("/absolute/reviewer.json", { exact: false })).toHaveCount(0);
   const search = page.getByRole("region", { name: "Search SciFact" });
   const showcaseNotice = search.getByRole("status");
-  await expect(showcaseNotice).toContainText("This web demo shows what the local app looks like.");
   await expect(showcaseNotice).toContainText("Search and JEV reranking are disabled here.");
-  await expect(showcaseNotice).toContainText("Search only works on a local installation configured with your own JEV API key.");
+  await expect(showcaseNotice).toContainText("They require a local installation with your own JEV API key.");
+  await expect(search.getByRole("link", { name: "Get your own JEV API key", exact: true })).toHaveAttribute("href", "#jev-key");
   await expect(search.getByRole("searchbox", { name: "Question or claim" })).toBeDisabled();
   await expect(search.getByRole("button", { name: "Search SciFact", exact: true })).toBeDisabled();
   await expect(search.getByText("Saved example:", { exact: true })).toBeVisible();
@@ -47,12 +61,16 @@ test("ordinary deployments show the page without enabling a runner or benchmark 
   await expect(page.getByRole("button", { name: "Run offline replay" })).toBeDisabled();
   const live = page.getByRole("region", { name: "Run full live benchmark", exact: true });
   await expect(live.getByRole("button", { name: "Run full live benchmark", exact: true })).toBeDisabled();
-  await expect(live.getByRole("link", { name: "GitHub main", exact: true })).toHaveAttribute("href",
-    "https://github.com/Futoro-Ai/smartfaqs-evidence-desk/tree/main");
+  const keySetup = live.locator("#jev-key");
+  await expect(keySetup.getByRole("link", { name: "TypeSafe", exact: true })).toHaveAttribute("href", "https://typesafe.ai/");
+  await expect(keySetup.getByRole("link", { name: "API console", exact: true })).toHaveAttribute("href", "https://console.typesafe.ai/keys");
+  await expect(live.getByText("TYPESAFE_API_KEY", { exact: true })).toBeVisible();
+  await expect(live.getByText("Adding a key does not start a paid run.", { exact: false })).toBeVisible();
   const cap = live.getByText("Runner metering cap", { exact: true });
   await expect(cap.locator("..")).toContainText("5.00 USD");
   await expect(live.getByText("$2.31", { exact: true })).toBeVisible();
   await expect(live.getByText(/A \$5\.00 starting credit should cover one typical run/)).toBeVisible();
+  await expect(page.getByText(/MTEB scores the locked rankings against the official labels/)).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   expect(await page.evaluate(() => Object.keys(window.__evidenceDeskTools))).not.toContain("start_scifact_replay");
   expect(await page.evaluate(() => Object.keys(window.__evidenceDeskTools))).not.toContain("search_scifact");
@@ -72,6 +90,7 @@ test("only the rehearsal hostname serves the benchmark at its root", async ({ re
   const html = await response.text();
   expect(html).toContain("<title>SciFact retrieval benchmark | SmartFAQs Evidence Desk</title>");
   expect(html).toContain("83.42");
+  expect(html).toContain('id="benchmark-disclosure"');
   expect(html).toContain("Benchmark pipeline");
   expect(html).toContain("Reviewer package");
   expect(html).toContain("Showcase mode");

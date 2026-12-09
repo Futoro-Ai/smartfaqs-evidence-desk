@@ -29,6 +29,7 @@
     "okf:convert:docling": "node scripts/okf/convert-docling.mjs",
     "benchmark:scifact:prepare": "node scripts/benchmarks/prepare-scifact.mjs",
     "benchmark:scifact": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/benchmarks/run-scifact.mts",
+    "benchmark:setup": "node scripts/benchmarks/setup-reviewer.mjs",
     "benchmark:reviewer": "node scripts/benchmarks/serve-reviewer.mjs",
     "benchmark:scifact:smoke": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/benchmarks/run-scifact.mts --query-limit 50",
     "benchmark:beir-scifact:prepare": "node scripts/benchmarks/prepare-beir-scifact.mjs",

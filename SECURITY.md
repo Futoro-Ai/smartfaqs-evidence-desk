@@ -42,7 +42,8 @@ Controls include:
 
 The benchmark showcase never executes interactive searches on Vercel. A
 local reviewer launcher binds `127.0.0.1`; an absent or blank
-`TYPESAFE_API_KEY` leaves interactive search and JEV disabled. Local
+`TYPESAFE_API_KEY` in the private `.env.local` leaves interactive search
+and JEV disabled. An inherited shell key does not enable search. Local
 interactive calls verify the exact host and check browser origins. The
 only searchable corpus is the checksum-pinned BEIR SciFact abstract file.
 No local path, model, custom instructions, provider URL, or credential
@@ -50,8 +51,8 @@ can be supplied via a tool. Returned excerpts are untrusted evidence.
 
 The manual rerank button is separate from search and tools. Its browser
 request allows one bounded HTTPS call to the fixed TypeSafe endpoint,
-without redirects or retries. The key stays in the local server's
-environment and goes only to TypeSafe for an approved rerank. No raw
+without redirects or retries. The key is read from the private file and
+goes only to TypeSafe for an approved rerank. No raw
 provider errors, key, or provider response are returned. The local tools
 can read but cannot create a reranked result. This boundary assumes
 trusted local processes; do not expose the runner over a network.

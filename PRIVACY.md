@@ -22,8 +22,9 @@ or analytics for those arguments.
 
 Interactive SciFact search is available only on the loopback reviewer runner
 with a configured key. `TYPESAFE_API_KEY` is read server-side from the
-reviewer's environment; if kept in `.env.local`, it remains on the local
-disk until the reviewer removes it. No page or tool takes or returns a key.
+reviewer's private `.env.local` and remains on local disk until removed.
+Setup creates that file without a credential and never overwrites its contents.
+No page or tool takes or returns a key.
 Local BM25 does not send queries to any provider. An explicit rerank sends
 the query, up to ten bounded public abstract excerpts with titles, and the
 authorization header directly from the local server to TypeSafe. Reviewers

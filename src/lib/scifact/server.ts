@@ -3,6 +3,7 @@ import { open, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod";
 
+import { readLiveKeyFile } from "../../../benchmarks/mteb_rehearsal/scifact_live_key.mjs";
 import recipe from "../../../benchmarks/mteb_rehearsal/scifact300/recipe.json";
 import { buildSciFactBenchmark } from "../../../scripts/benchmarks/scifact-lib.mts";
 import { isReviewerOrigin, localReviewerPort } from "@/lib/benchmarks/runner";
@@ -36,8 +37,13 @@ const session = localProcess.evidenceDeskSciFact ??= { reranking: false };
 
 function localKey() {
   if (!localReviewerPort()) return;
-  const key = process.env.TYPESAFE_API_KEY?.trim();
-  if (key && /^[!-~]{1,512}$/.test(key)) return key;
+  const file = process.env.EVIDENCE_DESK_SCIFACT_KEY_FILE;
+  if (!file) return;
+  try {
+    return readLiveKeyFile(file).key;
+  } catch {
+    return undefined;
+  }
 }
 
 export function scifactAccess(request: Request, requireOrigin = false) {

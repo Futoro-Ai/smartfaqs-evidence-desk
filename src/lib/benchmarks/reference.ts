@@ -19,7 +19,8 @@ const reviewerRevision = "95d75909227e601f708e569ef3c65f175ece3b05";
 const reviewerSourceUrl = repositoryUrl + "/blob/" + reviewerRevision;
 const reviewerAssetsUrl = repositoryUrl + "/releases/download/scifact-review-v1";
 
-export const reviewerGuideUrl = reviewerSourceUrl + "/docs/BENCHMARKS.md#run-the-8342-replay-in-evidence-desk";
+export const reviewerGuideUrl = repositoryUrl + "/blob/main/docs/BENCHMARKS.md#set-up-the-local-reviewer";
+export const benchmarkDisclosureUrl = reviewerSourceUrl + "/benchmarks/mteb_rehearsal/submission/README.md#prior-inspection-and-limits";
 export const reviewerPackage = {
   archive: reviewerAssetsUrl + "/evidence-desk-scifact-review-v1.zip",
   links: [
@@ -27,7 +28,6 @@ export const reviewerPackage = {
     { label: "Offline verification report", href: reviewerAssetsUrl + "/verification.json" },
     { label: "SHA-256 checksums", href: reviewerAssetsUrl + "/SHA256SUMS" },
     { label: "Pinned SearchProtocol source", href: reviewerSourceUrl + "/benchmarks/mteb_rehearsal/scifact_search_protocol.py" },
-    { label: "Benchmark disclosure", href: reviewerSourceUrl + "/benchmarks/mteb_rehearsal/submission/README.md#prior-inspection-and-limits" },
   ],
 } as const;
 

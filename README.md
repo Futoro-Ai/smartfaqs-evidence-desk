@@ -51,7 +51,6 @@ Requirements:
 git clone https://github.com/Futoro-AI/smartfaqs-evidence-desk.git
 cd smartfaqs-evidence-desk
 npm ci
-cp .env.example .env.local
 npm run dev
 ```
 
@@ -118,20 +117,23 @@ nDCG@10** on **300 queries**, matching all **5,940** recorded request hashes.
 This verifies an offline replay, not a fresh JEV run or an MTEB leaderboard
 result. The public SciFact test set was inspected during development.
 
-Download the [reviewer package](https://github.com/Futoro-Ai/smartfaqs-evidence-desk/releases/tag/scifact-review-v1)
-for the original receipts, native MTEB result, verification report, and
-checksums. Follow the [reviewer quickstart](docs/BENCHMARKS.md#run-the-8342-replay-in-evidence-desk)
-to prepare the pinned public dataset, model, and Python environments. No JEV
-key is needed for the replay.
+On macOS or Linux, follow the [reviewer quickstart](docs/BENCHMARKS.md#set-up-the-local-reviewer)
+from an installed checkout. Setup prepares the pinned dataset, model, Python
+environments, replay receipts, and local configuration.
 
 ```bash
-npm run build
-npm run benchmark:reviewer -- /absolute/reviewer.json
+npm run benchmark:setup
+npm run benchmark:reviewer
 ```
 
-Open [the local Benchmarks page](http://127.0.0.1:3113/benchmarks) to start the
-replay manually, connect standard MCP to the local `/mcp/benchmarks` endpoint,
-or use WebMCP on the same page. The hosted site does not start replay jobs.
+Open [local Benchmarks](http://127.0.0.1:3113/benchmarks) to replay manually,
+via local MCP, or via WebMCP. No key is needed for replay. To enable
+interactive search and paid live runs, enter your own `TYPESAFE_API_KEY` once
+in the generated private `.env.local` file. Paid runs require separate browser
+approval. The hosted site only shows results and instructions.
+
+The [reviewer package](https://github.com/Futoro-Ai/smartfaqs-evidence-desk/releases/tag/scifact-review-v1)
+remains available for direct inspection.
 
 ## Commands
 
@@ -141,6 +143,7 @@ npm run lint       # ESLint
 npm test           # Vitest unit and protocol tests
 npm run okf:check  # validate OKF and confirm the catalog is current
 npm run okf:compile # regenerate the catalog after approved knowledge edits
+npm run benchmark:setup # prepare and build the local SciFact reviewer
 npm run benchmark:scifact:prepare # download SciFact into ignored local storage
 npm run benchmark:scifact:smoke   # run the fixed first-50-query retrieval check
 npm run benchmark:scifact         # run the full labeled development benchmark

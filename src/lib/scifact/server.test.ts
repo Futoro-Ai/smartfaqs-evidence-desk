@@ -1,3 +1,6 @@
+import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const { records, file, stat, open, fetch } = vi.hoisted(() => {
@@ -28,6 +31,8 @@ const request = (body: object, overrides?: HeadersInit) =>
 
 let pageApi: typeof import("@/app/benchmarks/search/route");
 let mcpApi: typeof import("@/app/mcp/scifact/route");
+let keyDirectory: string;
+let keyFile: string;
 
 function callMcp(method: string, params?: object) {
   return mcpApi.POST(new Request(origin + "/mcp/scifact", {
@@ -52,7 +57,11 @@ beforeEach(async () => {
   vi.stubEnv("VERCEL", undefined);
   vi.stubEnv("VERCEL_ENV", undefined);
   vi.stubEnv("EVIDENCE_DESK_REVIEW_PORT", "3113");
-  vi.stubEnv("TYPESAFE_API_KEY", key);
+  keyDirectory = mkdtempSync(join(tmpdir(), "scifact-key-test-"));
+  keyFile = join(keyDirectory, ".env.local");
+  writeFileSync(keyFile, "TYPESAFE_API_KEY=" + key + "\n", { mode: 0o600 });
+  vi.stubEnv("EVIDENCE_DESK_SCIFACT_KEY_FILE", keyFile);
+  vi.stubEnv("TYPESAFE_API_KEY", "ignored_shell_value");
   vi.stubGlobal("fetch", fetch.mockReset().mockRejectedValue(new Error("No real provider may be used in tests.")));
   const info = { size: Buffer.byteLength(records), isFile: () => true };
   stat.mockReset().mockResolvedValue(info);
@@ -65,21 +74,27 @@ beforeEach(async () => {
 });
 
 afterEach(() => {
+  rmSync(keyDirectory, { recursive: true, force: true });
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
 });
 
 describe("SciFact mode and entry points", () => {
   it.each([
-    ["unset key", "TYPESAFE_API_KEY", undefined],
-    ["blank key", "TYPESAFE_API_KEY", ""],
-    ["whitespace key", "TYPESAFE_API_KEY", " \t\n "],
-    ["invalid key", "TYPESAFE_API_KEY", "two words"],
-    ["Vercel with a key", "VERCEL", "1"],
-    ["Vercel preview with a key", "VERCEL_ENV", "preview"],
-    ["not launched locally", "EVIDENCE_DESK_REVIEW_PORT", undefined],
-  ])("fails closed for %s without loading the corpus or calling JEV", async (_label, env, value) => {
-    vi.stubEnv(env, value);
+    { label: "no key file path with a shell key set", name: "EVIDENCE_DESK_SCIFACT_KEY_FILE", value: undefined },
+    { label: "missing key file", missing: true },
+    { label: "blank key", contents: "TYPESAFE_API_KEY=\n" },
+    { label: "whitespace key", contents: 'TYPESAFE_API_KEY="  "\n' },
+    { label: "invalid key", contents: 'TYPESAFE_API_KEY="two words"\n' },
+    { label: "nonprivate key file", permissions: 0o644 },
+    { label: "Vercel with a key", name: "VERCEL", value: "1" },
+    { label: "Vercel preview with a key", name: "VERCEL_ENV", value: "preview" },
+    { label: "not launched locally", name: "EVIDENCE_DESK_REVIEW_PORT", value: undefined },
+  ])("fails closed for $label without loading the corpus or calling JEV", async (testCase) => {
+    if (testCase.name) vi.stubEnv(testCase.name, testCase.value);
+    if (testCase.contents) writeFileSync(keyFile, testCase.contents);
+    if (testCase.permissions) chmodSync(keyFile, testCase.permissions);
+    if (testCase.missing) rmSync(keyFile);
     const status = await pageApi.GET(new Request(path, { headers }));
     expect(await status.json()).toEqual({ mode: "showcase" });
     expect(status.headers.get("cache-control")).toBe("no-store");
@@ -88,6 +103,16 @@ describe("SciFact mode and entry points", () => {
     expect((await callMcp("tools/list")).status).toBe(404);
     expect(stat).not.toHaveBeenCalled();
     expect(open).not.toHaveBeenCalled();
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("enables and disables search as the key file changes without contacting JEV", async () => {
+    const mode = async () => (await pageApi.GET(new Request(path, { headers }))).json();
+    expect(await mode()).toEqual({ mode: "ready" });
+    writeFileSync(keyFile, "TYPESAFE_API_KEY=\n");
+    expect(await mode()).toEqual({ mode: "showcase" });
+    writeFileSync(keyFile, "TYPESAFE_API_KEY=" + key + "\n");
+    expect(await mode()).toEqual({ mode: "ready" });
     expect(fetch).not.toHaveBeenCalled();
   });
 

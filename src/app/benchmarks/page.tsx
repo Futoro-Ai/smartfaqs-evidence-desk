@@ -4,7 +4,7 @@ import { ArrowDown, ArrowUpRight, Check, CircleAlert, Clock, Download, FlaskConi
 import { useEffect, useState } from "react";
 
 import { benchmarkTools, stages, startInput, statusInput, type ReplayStatus } from "@/lib/benchmarks/contracts";
-import { formatNdcg10, repositoryUrl, reviewerGuideUrl, reviewerPackage, sciFactReference } from "@/lib/benchmarks/reference";
+import { benchmarkDisclosureUrl, formatNdcg10, repositoryUrl, reviewerGuideUrl, reviewerPackage, sciFactReference } from "@/lib/benchmarks/reference";
 import { isWebMcpAvailable, type WebMcpModelContext } from "@/lib/webmcp/adapter";
 import styles from "./page.module.css";
 import SciFactSearch from "./scifact-search";
@@ -31,6 +31,7 @@ export default function BenchmarksPage() {
   const [webMcp, setWebMcp] = useState(false);
   const [origin, setOrigin] = useState("");
   const available = status?.available === true;
+  const reviewerOrigin = available && origin ? origin : "http://127.0.0.1:3113";
   const run = status?.run;
   const active = stages.findIndex(({ id, total }) => (run?.counts[id] ?? 0) < total);
 
@@ -138,7 +139,12 @@ export default function BenchmarksPage() {
           </tbody>
         </table>
         <p className={styles.note}>nDCG@10 rewards placing relevant abstracts higher in the first ten results, on a 0-100 scale. Hit counts show how many of the 300 queries had at least one judged-relevant abstract in the first 1, 5, or 10 results.</p>
-        <p className={styles.note}>The replay made no new JEV calls. SciFact test queries were inspected during development, so this is neither an independent holdout nor a leaderboard submission.</p>
+        <p id="benchmark-disclosure" className={styles.note}>
+          <strong>Prior test-set inspection.</strong> We reviewed the public SciFact test queries, relevance labels, and ranking errors while developing the recipe. JEV did not receive the labels during the scored run. This was not an untouched or zero-shot evaluation, and 83.42 is not an accepted leaderboard entry.{" "}
+          <a href={benchmarkDisclosureUrl}>Read the full disclosure</a>.{" "}
+          <a href="https://github.com/embeddings-benchmark/mteb/discussions/6150#discussioncomment-20243087">MTEB maintainer discussion</a>.
+        </p>
+        <p className={styles.note}>The hosted site is a showcase. Both runs happen on a local install. The reference replay made no new JEV calls.</p>
       </section>
 
       <SciFactSearch />
@@ -147,7 +153,7 @@ export default function BenchmarksPage() {
         <div className={styles.summary}>
           <div>
             <h2 id="reviewer-heading">Reviewer package</h2>
-            <p>Download the locked rankings and exact JEV receipts. Rescore the saved rankings first, or use the same receipts to verify the full offline replay from the public SciFact corpus.</p>
+            <p>Optional download for inspecting or rescoring the original locked rankings. Local setup already fetches the receipts needed for offline replay.</p>
           </div>
           <a className={styles.run} href={reviewerPackage.archive}>
             <Download size={16} aria-hidden="true" /> Download reviewer package
@@ -185,9 +191,12 @@ export default function BenchmarksPage() {
         </div>
 
         <div className={styles.setup}>
-          <p>Use Node 22 and run <code>npm ci</code> in the pinned checkout from the <a href={reviewerGuideUrl}>reviewer setup guide</a>. The guide covers the SciFact dataset, BGE model, Python environments, and runner configuration. Set the configuration&apos;s <code>receipts</code> path to the extracted package&apos;s <code>locked-run</code> directory.</p>
-          <pre><code>{"npm run build\nnpm run benchmark:reviewer -- /absolute/reviewer.json"}</code></pre>
-          <p>Open <code>http://127.0.0.1:3113/benchmarks</code> and select <strong>Run offline replay</strong>. Agents can use the local MCP endpoint at <code>http://127.0.0.1:3113/mcp/benchmarks</code> or WebMCP in a supported browser. The hosted page displays results but cannot start a replay.</p>
+          <h3>Install locally</h3>
+          <p>On macOS or Linux, install Node.js 22.18+, npm 10+, <code>uv</code>, and <code>unzip</code>. Run these commands from a local checkout of <a href={repositoryUrl + "/tree/main"}>GitHub main</a>. See the <a href={reviewerGuideUrl}>reviewer setup guide</a> for details.</p>
+          <pre><code>{"npm ci\nnpm run benchmark:setup\nnpm run benchmark:reviewer"}</code></pre>
+          <p>Setup downloads the pinned public inputs, builds the app, and creates the local configuration and a private <code>.env.local</code>. Leave the key blank for offline replay, or <a href="#jev-key">set up a JEV key</a> for search and live runs.</p>
+          <p><strong>Manual:</strong> Open <code>{reviewerOrigin}/benchmarks</code> and select <strong>Run offline replay</strong>. Use the loopback address shown by the launcher, not a proxy or tunnel.</p>
+          <p><strong>Agent:</strong> Connect MCP to <code>{reviewerOrigin}/mcp/benchmarks</code> or use WebMCP on the local page in a supported browser. Call <code>start_scifact_replay</code> with <code>{"{}"}</code>, then use <code>get_scifact_replay</code> with the returned <code>run.id</code> as <code>runId</code>.</p>
         </div>
       </section>
 
@@ -204,7 +213,7 @@ export default function BenchmarksPage() {
 
       <section aria-labelledby="stages-heading">
         <h2 id="stages-heading" className={styles.sectionTitle}>Benchmark pipeline</h2>
-        <p className={styles.note}>Evidence Desk combines lexical and semantic search with reciprocal-rank fusion (RRF). It then replays three JEV 1.13 ranking passes. MTEB opens the relevance labels only after the final rankings are locked.</p>
+        <p className={styles.note}>Evidence Desk combines lexical and semantic search with reciprocal-rank fusion (RRF), then applies three JEV 1.13 ranking passes. Offline replay reuses exact-match judgments; a live run requests new ones. MTEB scores the locked rankings against the official labels. Retrieval and reranking do not receive those labels.</p>
         <ol className={styles.stages}>
           {stages.map(({ id, label, detail, total, unit }, i) => {
             const done = run?.counts[id] ?? 0;
