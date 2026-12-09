@@ -10,15 +10,16 @@
 }
 .header, .summary, .status { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .header { padding-bottom: 14px; border-bottom: 1px solid var(--line); font-size: 13px; }
-.header span, .back, .run, .tracker span, .textLink { display: inline-flex; align-items: center; gap: 7px; }
-.header span, .summary p, .stageInfo p, .tracker small, .footer p { color: var(--muted); }
-.back { color: var(--accent); font-weight: 700; }
-.back:hover { text-decoration: underline; }
+.brand, .run, .tracker span, .textLink { display: inline-flex; align-items: center; gap: 7px; }
+.brand { color: var(--accent); font-weight: 700; }
+.summary p, .stageInfo p, .tracker small, .footer p { color: var(--muted); }
 .summary { padding: 24px 0 18px; }
-.summary h1 { font-size: 29px; }
+.summary h1 { margin: 4px 0 8px; font-size: 34px; }
 .summary h2 { font-size: 17px; margin: 8px 0 5px; }
 .summary p, .stageInfo p, .footer p, .note { font-size: 13px; line-height: 1.45; }
+.summary .eyebrow { color: var(--accent); font-weight: 700; }
 .textLink { min-height: 32px; color: var(--accent); font-size: 13px; font-weight: 700; }
+.summary > .textLink { flex: 0 0 auto; }
 .textLink:hover { text-decoration: underline; }
 .reference .results { border-block: 1px solid var(--line); background: #eff4f0; padding-inline: 12px; }
 .reference .results div:first-child dd { font-size: 25px; color: var(--accent); }
@@ -31,8 +32,12 @@
 .stageTable tbody tr:last-child { color: var(--accent); font-weight: 700; }
 .stageTable tbody tr:last-child th { font-weight: 700; }
 .stageTable td { white-space: nowrap; }
-.note { margin-top: 10px; color: var(--muted); }
+.scoreBar { width: 54px; height: 10px; margin-right: 9px; vertical-align: middle; }
+.note { margin: 10px 0; color: var(--muted); }
 .localRunner { margin-top: 19px; border-top: 1px solid var(--line); }
+.setup { display: grid; gap: 10px; padding-top: 12px; font-size: 13px; line-height: 1.55; overflow-wrap: anywhere; }
+.setup a { color: var(--accent); text-decoration: underline; }
+.setup pre { margin: 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 5px; color: var(--ink); background: #f5f6f5; white-space: pre-wrap; }
 .run {
   flex: 0 0 auto;
   min-height: 42px;
@@ -69,6 +74,7 @@
   border-bottom: 1px solid var(--line);
   padding: 13px 0;
 }
+.stage:not(:has(.tracker)) { grid-template-columns: 28px minmax(0, 1fr); min-height: 0; }
 .stepNumber { display: grid; place-items: center; width: 26px; height: 26px; border: 1px solid var(--line); color: var(--muted); font-size: 12px; }
 .stageInfo h3 { font-size: 15px; margin: 2px 0 4px; }
 .stageInfo .stageScore { margin-top: 4px; color: var(--accent); }
@@ -83,6 +89,8 @@
 @media (max-width: 560px) {
   .header { flex-wrap: wrap; }
   .summary { flex-wrap: wrap; }
+  .summary h1 { font-size: 28px; }
+  .scoreBar { display: none; }
   .stage { grid-template-columns: 28px minmax(0, 1fr); gap: 6px 10px; }
   .tracker { grid-column: 2; }
   .results { grid-template-columns: 1fr 1fr; }

@@ -1,7 +1,6 @@
 "use client";
 
-import { ArrowDown, ArrowLeft, ArrowUpRight, Check, CircleAlert, Clock, FlaskConical, Play } from "lucide-react";
-import Link from "next/link";
+import { ArrowDown, ArrowUpRight, Check, CircleAlert, Clock, FlaskConical, Play } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { benchmarkTools, stages, startInput, statusInput, type ReplayStatus } from "@/lib/benchmarks/contracts";
@@ -103,17 +102,19 @@ export default function BenchmarksPage() {
   return (
     <main className={styles.page}>
       <header className={styles.header}>
-        <Link href="/" className={styles.back}><ArrowLeft size={16} aria-hidden="true" /> Evidence Desk</Link>
-        <span><FlaskConical size={16} aria-hidden="true" /> SciFact retrieval benchmark</span>
+        <span className={styles.brand}><FlaskConical size={17} aria-hidden="true" /> SmartFAQs Evidence Desk</span>
+        <a className={styles.textLink} href="https://github.com/Futoro-Ai/smartfaqs-evidence-desk">
+          Source on GitHub <ArrowUpRight size={15} aria-hidden="true" />
+        </a>
       </header>
       <section className={styles.reference} aria-labelledby="benchmark-heading">
         <div className={styles.summary}>
           <div>
-            <h1 id="benchmark-heading">Benchmarks</h1>
-            <h2>SciFact reference result</h2>
-            <p>Verified offline replay of recorded JEV 1.13 judgments.</p>
+            <p className={styles.eyebrow}>MTEB REHEARSAL</p>
+            <h1 id="benchmark-heading">SciFact retrieval benchmark</h1>
+            <p>How well does Evidence Desk rank scientific abstracts that support or refute a claim? The result below comes from a verified offline replay of the recorded JEV 1.13 run.</p>
           </div>
-          <a className={styles.textLink} href="#local-runner">Reproduce locally <ArrowDown size={15} aria-hidden="true" /></a>
+          <a className={styles.textLink} href="#local-runner">Run the benchmark locally <ArrowDown size={15} aria-hidden="true" /></a>
         </div>
         <dl className={styles.results} aria-label="Reference replay result">
           <div><dt>nDCG@10</dt><dd>{formatNdcg10(sciFactReference.score.ndcg10)}</dd></div>
@@ -126,19 +127,23 @@ export default function BenchmarksPage() {
           <thead><tr><th scope="col">Stage</th><th scope="col">nDCG@10</th><th scope="col">Hit@1 / 5 / 10</th></tr></thead>
           <tbody>
             {sciFactReference.stages.map(({ label, ndcg10, hits }) => (
-              <tr key={label}><th scope="row">{label}</th><td>{formatNdcg10(ndcg10)}</td><td>{hits.join(" / ")}</td></tr>
+              <tr key={label}>
+                <th scope="row">{label}</th>
+                <td><meter className={styles.scoreBar} min={0} max={1} value={ndcg10} aria-hidden="true" />{formatNdcg10(ndcg10)}</td>
+                <td>{hits.join(" / ")}</td>
+              </tr>
             ))}
           </tbody>
         </table>
+        <p className={styles.note}>nDCG@10 rewards placing relevant abstracts higher in the first ten results, on a 0-100 scale. Hit counts show how many of the 300 queries had at least one judged-relevant abstract in the first 1, 5, or 10 results.</p>
         <p className={styles.note}>The replay made no new JEV calls. SciFact test queries were inspected during development, so this is neither an independent holdout nor a leaderboard submission.</p>
       </section>
 
       <section id="local-runner" className={styles.localRunner} aria-labelledby="runner-heading">
         <div className={styles.summary}>
           <div>
-            <h2 id="runner-heading">Local benchmark runner</h2>
-            <p>Run the same replay on your own machine, manually or through MCP and WebMCP.</p>
-            <a className={styles.textLink} href={reviewerGuideUrl}>Reviewer setup guide <ArrowUpRight size={15} aria-hidden="true" /></a>
+            <h2 id="runner-heading">Run the offline benchmark</h2>
+            <p>Run the same recipe on your machine. No JEV key is needed.</p>
           </div>
           <button type="button" className={styles.run} onClick={start}
             disabled={!available || starting || run?.state === "running"}>
@@ -156,6 +161,12 @@ export default function BenchmarksPage() {
           </span>
           {run && <span>{run.elapsedSeconds}s elapsed</span>}
         </div>
+
+        <div className={styles.setup}>
+          <p>Use Node 22 and run <code>npm ci</code> in the checkout. The <a href={reviewerGuideUrl}>reviewer setup guide</a> covers the pinned SciFact dataset, BGE model, Python environments, and runner configuration. You also need the original receipt files, which are not included in Git.</p>
+          <pre><code>{"npm run build\nnpm run benchmark:reviewer -- /absolute/reviewer.json"}</code></pre>
+          <p>Open <code>http://127.0.0.1:3113/benchmarks</code> and select <strong>Run offline replay</strong>. Agents can use the local MCP endpoint at <code>http://127.0.0.1:3113/mcp/benchmarks</code> or WebMCP in a supported browser. The hosted page displays results but cannot start a replay.</p>
+        </div>
       </section>
 
       {run?.result && (
@@ -167,8 +178,9 @@ export default function BenchmarksPage() {
         </dl>
       )}
 
-      {available && <section aria-labelledby="stages-heading">
-        <h2 id="stages-heading" className={styles.sectionTitle}>Replay stages</h2>
+      <section aria-labelledby="stages-heading">
+        <h2 id="stages-heading" className={styles.sectionTitle}>Benchmark pipeline</h2>
+        <p className={styles.note}>Evidence Desk combines lexical and semantic search with reciprocal-rank fusion (RRF). It then replays three JEV 1.13 ranking passes. MTEB opens the relevance labels only after the final rankings are locked.</p>
         <ol className={styles.stages}>
           {stages.map(({ id, label, detail, total, unit }, i) => {
             const done = run?.counts[id] ?? 0;
@@ -187,7 +199,7 @@ export default function BenchmarksPage() {
                   </p>}
                   {id === "controls" && run?.result && <p className={styles.stageScore}>Both controls rejected as expected.</p>}
                 </div>
-                <div className={styles.tracker}>
+                {available && <div className={styles.tracker}>
                   <span data-state={state}>
                     {state === "Complete" ? <Check size={15} aria-hidden="true" /> :
                       state === "Stopped" ? <CircleAlert size={15} aria-hidden="true" /> : <Clock size={15} aria-hidden="true" />}
@@ -195,12 +207,12 @@ export default function BenchmarksPage() {
                   </span>
                   <progress value={done} max={total} aria-label={label + " progress"} />
                   <small>{done.toLocaleString("en-US")} / {total.toLocaleString("en-US")} {unit}</small>
-                </div>
+                </div>}
               </li>
             );
           })}
         </ol>
-      </section>}
+      </section>
 
       {available && <footer className={styles.footer}>
         <section aria-labelledby="connect-heading">

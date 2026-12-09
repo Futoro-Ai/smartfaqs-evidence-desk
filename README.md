@@ -9,7 +9,7 @@ catalog used by the page, WebMCP, and MCP endpoint.
 
 **Live application:** [smartfaqs-evidence-desk.vercel.app](https://smartfaqs-evidence-desk.vercel.app/)
 
-**Benchmark reviewers:** [See the SciFact result and local replay setup](#scifact-results-and-local-replay).
+**Benchmark reviewers:** [Open the SciFact benchmark site](https://smarfaqs-ai-mteb-rehearsal.vercel.app/) for the results, ranking pipeline, and local replay setup.
 
 The demo includes:
 
@@ -99,8 +99,10 @@ credential access. See [MCP Endpoint Guide](docs/MCP.md) for examples.
 
 ## SciFact Results and Local Replay
 
-The homepage's **View Benchmarks** link opens the verified SciFact reference
-result and the breakdown by ranking stage. The replay reproduced **83.42
+The [benchmark homepage](https://smarfaqs-ai-mteb-rehearsal.vercel.app/)
+shows the verified SciFact reference result and the breakdown by ranking
+stage. The evidence review demo is separate; its **Benchmarks** link opens
+the same benchmark view. The replay reproduced **83.42
 nDCG@10** on **300 queries**, matching all **5,940** recorded request hashes.
 This verifies an offline replay, not a fresh JEV run or an MTEB leaderboard
 result. The public SciFact test set was inspected during development.

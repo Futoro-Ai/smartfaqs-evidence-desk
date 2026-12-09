@@ -39,6 +39,10 @@ or accepted leaderboard result.
 
 ## Run the 83.42 replay in Evidence Desk
 
+The [hosted benchmark homepage](https://smarfaqs-ai-mteb-rehearsal.vercel.app/)
+shows the reference results and ranking pipeline. To execute a replay, use the
+local runner below; the hosted site does not start runs or need a JEV key.
+
 Use a clean Evidence Desk checkout with Node 22 and `npm ci`. Follow the
 [reviewer package setup](../benchmarks/mteb_rehearsal/README.md#reproduce-8342-from-the-corpus-without-jev)
 to prepare the pinned dataset, local BGE model, two Python environments,

@@ -18,17 +18,33 @@ async function installWebMcpShim(page: Page) {
 test("ordinary deployments show the page without enabling a runner or benchmark tools", async ({ page, request }) => {
   await installWebMcpShim(page);
   await page.goto("/");
-  const feature = page.getByRole("region", { name: "SciFact benchmark" });
-  await expect(feature.getByText("83.42", { exact: true })).toBeVisible();
-  await feature.getByRole("link", { name: "View Benchmarks" }).click();
-  await expect(page.getByRole("heading", { name: "Benchmarks", exact: true })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Evidence review workspace" })).toBeVisible();
+  await page.getByRole("link", { name: "Benchmarks", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "SciFact retrieval benchmark", exact: true })).toBeVisible();
   await expect(page.getByRole("table", { name: "Ranking stage results" })).toContainText("83.42");
-  await expect(page.getByRole("link", { name: "Reviewer setup guide" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "reviewer setup guide" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Benchmark pipeline" })).toBeVisible();
+  await expect(page.getByText("npm run benchmark:reviewer -- /absolute/reviewer.json", { exact: false })).toBeVisible();
   await expect(page.getByRole("status")).toHaveText("Start the local reviewer runner to enable replay.");
   await expect(page.getByRole("button", { name: "Run offline replay" })).toBeDisabled();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   expect(await page.evaluate(() => Object.keys(window.__evidenceDeskTools))).not.toContain("start_scifact_replay");
   expect((await request.post("/benchmarks/replay")).status()).toBe(404);
   expect((await request.post("/mcp/benchmarks")).status()).toBe(404);
+});
+
+test("only the rehearsal hostname serves the benchmark at its root", async ({ request }) => {
+  const headers = { host: "smarfaqs-ai-mteb-rehearsal.vercel.app" };
+  const response = await request.get("/", { headers, maxRedirects: 0 });
+  expect(response.status()).toBe(200);
+  const html = await response.text();
+  expect(html).toContain("<title>SciFact retrieval benchmark | SmartFAQs Evidence Desk</title>");
+  expect(html).toContain("83.42");
+  expect(html).toContain("Benchmark pipeline");
+  expect(html).not.toContain("Evidence review workspace");
+  expect((await request.post("/benchmarks/replay", { headers })).status()).toBe(404);
+  const ordinary = await request.get("/", { headers: { host: "smartfaqs-evidence-desk.vercel.app" } });
+  expect(await ordinary.text()).toContain("Evidence review workspace");
 });
 
 test("manual and WebMCP controls share visible stage counts and scores", async ({ page }) => {
