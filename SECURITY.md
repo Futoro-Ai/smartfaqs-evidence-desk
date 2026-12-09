@@ -38,6 +38,32 @@ Controls include:
 - synthetic repository-local data with no provider connection;
 - sanitized evidence exports.
 
+## Local SciFact Workspace
+
+The benchmark showcase never executes interactive searches on Vercel. A
+local reviewer launcher binds `127.0.0.1`; an absent or blank
+`TYPESAFE_API_KEY` leaves interactive search and JEV disabled. Local
+interactive calls verify the exact host and check browser origins. The
+only searchable corpus is the checksum-pinned BEIR SciFact abstract file.
+No local path, model, custom instructions, provider URL, or credential
+can be supplied via a tool. Returned excerpts are untrusted evidence.
+
+The manual rerank button is separate from search and tools. Its browser
+request allows one bounded HTTPS call to the fixed TypeSafe endpoint,
+without redirects or retries. The key stays in the local server's
+environment and goes only to TypeSafe for an approved rerank. No raw
+provider errors, key, or provider response are returned. The local tools
+can read but cannot create a reranked result. This boundary assumes
+trusted local processes; do not expose the runner over a network.
+The separately configured offline benchmark replay remains keyless.
+
+The paid full benchmark also requires a permissions-checked local key file
+and a matching, short-lived, one-use browser approval. The server fixes
+the dataset, model, command, request rate and metering settings. The
+read-only agent tool cannot grant approval or start or stop provider calls.
+The Vercel route fails closed before reading local configuration or keys.
+Reviewers should only configure trusted local executable and data paths.
+
 ## Knowledge Ingestion Boundary
 
 OKF Markdown and imported Docling content are untrusted data. They cannot add

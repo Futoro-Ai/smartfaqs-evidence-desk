@@ -104,11 +104,11 @@ function forbiddenOriginResponse(): Response {
   return jsonRpcError(403, ErrorCode.ConnectionClosed, "Forbidden origin.");
 }
 
-async function boundedRequest(request: Request): Promise<Request | null> {
+export async function boundedRequest(request: Request, maxBytes = MAX_MCP_REQUEST_BYTES): Promise<Request | null> {
   const declaredLength = request.headers.get("content-length");
   if (declaredLength !== null) {
     const bytes = Number(declaredLength);
-    if (Number.isFinite(bytes) && bytes > MAX_MCP_REQUEST_BYTES) return null;
+    if (Number.isFinite(bytes) && bytes > maxBytes) return null;
   }
   if (!request.body) return request;
   const reader = request.body.getReader();
@@ -129,7 +129,7 @@ async function boundedRequest(request: Request): Promise<Request | null> {
       if (signal.aborted) throw new Error("request_body_aborted");
       if (done) break;
       totalBytes += value.byteLength;
-      if (totalBytes > MAX_MCP_REQUEST_BYTES) {
+      if (totalBytes > maxBytes) {
         void reader.cancel().catch(() => {});
         return null;
       }

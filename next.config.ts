@@ -2,6 +2,17 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   turbopack: { root: process.cwd() },
+  rewrites() {
+    return {
+      beforeFiles: [
+        {
+          source: "/",
+          has: [{ type: "host", value: "smarfaqs-ai-mteb-rehearsal\\.vercel\\.app" }],
+          destination: "/benchmarks",
+        },
+      ],
+    };
+  },
   headers() {
     return [
       {

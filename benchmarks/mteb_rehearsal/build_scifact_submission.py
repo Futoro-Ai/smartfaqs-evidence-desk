@@ -31,6 +31,7 @@ def build(run, output):
     if len(rows) != 300 or peak != 7 or execution["requests"] != 5940:
         raise ValueError("Unexpected scope or usage")
     for name in ("scifact_mteb.py", "scifact_replay.py", "scifact_live.mjs", "scifact_dry_run.mjs",
+                 "scifact_live_key.mjs", "scifact-live-limits.json", "scifact_progress.mjs",
                  "requirements.txt", "scifact300/recipe.json", "scifact300/judgments.json", "scifact300/evaluation.json"):
         members["repro/" + name] = (BASE / name).read_bytes()
     for name in ("LICENSE", "NOTICE"):

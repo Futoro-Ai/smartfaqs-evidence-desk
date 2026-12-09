@@ -9,6 +9,18 @@ catalog used by the page, WebMCP, and MCP endpoint.
 
 **Live application:** [smartfaqs-evidence-desk.vercel.app](https://smartfaqs-evidence-desk.vercel.app/)
 
+**Benchmark reviewers:** [Open the SciFact benchmark site](https://smarfaqs-ai-mteb-rehearsal.vercel.app/) for the results, ranking pipeline, and local replay setup.
+
+The [SciFact search workspace](https://smarfaqs-ai-mteb-rehearsal.vercel.app/#search-scifact)
+includes a saved example and manual, MCP, and WebMCP setup instructions.
+Interactive BM25 search and optional JEV reranking run only on a local
+installation configured with the reviewer's own key. The hosted page cannot
+search, receive a key, or make JEV calls.
+
+Reviewers can also [run a fresh SciFact benchmark locally](docs/BENCHMARKS.md#run-the-full-live-benchmark-locally)
+with their own private JEV key file and explicit approval. The separate
+offline replay remains keyless.
+
 The demo includes:
 
 - a working evidence search and review interface;
@@ -21,8 +33,8 @@ The demo includes:
 - first-class heading concepts with bounded structural rollups and nested routing;
 - a reusable, fail-closed Docling JSONL-to-OKF conversion module;
 - source-scoped fielded BM25 over text, metadata, headings, and table fields;
-- optional SciFact and local-OKF retrieval benchmarks with structural ablations;
-- an ICM-style workflow plus sanitized per-run retrieval artifacts;
+- a SciFact results view and local SciFact, BRIGHT Robotics, and OKF benchmarks;
+- an ICM-style workflow plus sanitized artifacts from local benchmark runs;
 - unit, protocol, build, and browser-level checks.
 
 No SmartFAQs production service, customer document, credential, private
@@ -32,7 +44,7 @@ repository code, or private development tool is included or contacted.
 
 Requirements:
 
-- Node.js 22 or newer
+- Node.js 22 LTS (22.18 or later for the benchmark scripts) or a newer supported LTS
 - npm 10 or newer
 
 ```bash
@@ -45,7 +57,8 @@ npm run dev
 
 Open [http://localhost:3000](http://localhost:3000).
 
-The application does not require an API key, database, or external service.
+The synthetic demo does not require an API key, database, or external service.
+For local search of the pinned SciFact corpus, see [Search SciFact locally](docs/BENCHMARKS.md#search-scifact-locally).
 
 The shipped corpus is fictional. Private or third-party Docling exports can be
 converted only into ignored local output and cannot pass the public-catalog
@@ -67,8 +80,9 @@ rights gate without an explicit reviewed metadata change.
 
 ## Try It With ChatGPT WebMCP
 
-WebMCP requires a compatible browser environment and a secure context in a
-deployed build. Open the live application from ChatGPT's browser and ask:
+WebMCP requires a compatible browser environment and a secure context, such as
+the HTTPS demo or a supported loopback origin. Open the live application from
+ChatGPT's browser and ask:
 
 ```text
 Use the tools on this page. Select the Northstar Employee Handbook, check its
@@ -94,6 +108,31 @@ The endpoint supports MCP initialization, tool discovery, and tool calls. It
 does not expose a generic command, arbitrary URL fetch, filesystem access, or
 credential access. See [MCP Endpoint Guide](docs/MCP.md) for examples.
 
+## SciFact Results and Local Replay
+
+The [benchmark homepage](https://smarfaqs-ai-mteb-rehearsal.vercel.app/)
+shows the verified SciFact reference result and the breakdown by ranking
+stage. The evidence review demo is separate; its **Benchmarks** link opens
+the same benchmark view. The replay reproduced **83.42
+nDCG@10** on **300 queries**, matching all **5,940** recorded request hashes.
+This verifies an offline replay, not a fresh JEV run or an MTEB leaderboard
+result. The public SciFact test set was inspected during development.
+
+Download the [reviewer package](https://github.com/Futoro-Ai/smartfaqs-evidence-desk/releases/tag/scifact-review-v1)
+for the original receipts, native MTEB result, verification report, and
+checksums. Follow the [reviewer quickstart](docs/BENCHMARKS.md#run-the-8342-replay-in-evidence-desk)
+to prepare the pinned public dataset, model, and Python environments. No JEV
+key is needed for the replay.
+
+```bash
+npm run build
+npm run benchmark:reviewer -- /absolute/reviewer.json
+```
+
+Open [the local Benchmarks page](http://127.0.0.1:3113/benchmarks) to start the
+replay manually, connect standard MCP to the local `/mcp/benchmarks` endpoint,
+or use WebMCP on the same page. The hosted site does not start replay jobs.
+
 ## Commands
 
 ```bash
@@ -111,14 +150,19 @@ npm run test:e2e   # Playwright browser tests
 npm run check      # lint, unit tests, and production build
 ```
 
+Playwright uses installed Google Chrome locally. The
+[CI workflow](.github/workflows/ci.yml) installs Playwright Chromium before
+running the desktop and mobile tests.
+
 ## Project Map
 
 ```text
-src/app/                    Next.js UI and /mcp route
+src/app/                    Next.js workspace, Benchmarks page, and MCP routes
 knowledge/northstar/        Editable OKF v0.2 synthetic knowledge bundle
 scripts/okf/                OKF compiler, validator, and Docling converter
 scripts/benchmarks/         Local-only public retrieval benchmark adapters
-benchmarks/                 Sanitized, fingerprint-bound aggregate baselines
+benchmarks/                 Benchmark recipes, baselines, and reviewer package
+src/lib/benchmarks/          Public result aggregates and loopback-only runner
 src/data/                   Generated deterministic runtime catalog
 src/lib/capabilities/       Shared schemas and deterministic tool behavior
 src/lib/webmcp/             Browser WebMCP registration adapter

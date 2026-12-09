@@ -1,0 +1,11 @@
+{
+  "model": "jev-1.13.0",
+  "meteredBudgetUsd": 5.00,
+  "referenceInputPricePerMillionUsd": 0.042,
+  "maxRequestsPerSecond": 7,
+  "minStartSpacingMs": 144,
+  "estimatedInputTokensPerSecond": 90000,
+  "requestReserveTokens": 64000,
+  "maxInFlight": 16,
+  "retries": 0
+}

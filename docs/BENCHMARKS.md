@@ -37,13 +37,74 @@ public corpus using recorded judgments, with no provider calls. The recipe
 was developed after inspecting the public test set; this is not a zero-shot
 or accepted leaderboard result.
 
+## Search SciFact locally
+
+This interactive workspace searches only the 5,183 pinned BEIR SciFact
+abstracts. It is separate from the synthetic demo and the official-score
+replay below. The benchmark page on Vercel and local installations with no
+key remain in showcase mode: the saved example and results are visible but
+interactive search and reranking are both disabled.
+
+1. In your local checkout, use Node.js 22.18+ and `unzip`. Run `npm ci`
+   and `npm run benchmark:beir-scifact:prepare`. The command verifies the
+   pinned public archive and stores it under the ignored `.local/` directory.
+   Interactive search reads the checksum-verified `corpus.jsonl` only, not
+   saved judgments, queries, or qrels. It needs no BGE model or Python.
+   Run `npm run build` before adding your key.
+2. Run `test -f .env.local || cp .env.example .env.local`. Set
+   `TYPESAFE_API_KEY` in `.env.local` to your own key and restrict access
+   to the file (for example, `chmod 600 .env.local` on macOS or Linux).
+   The key stays on your disk until you remove it. Do not commit it, put it
+   in Vercel, include it in a URL, or give it to an agent. A blank key
+   disables the interactive workspace; the app does not validate it over
+   the network at startup.
+3. Run `npm run benchmark:reviewer`. Open
+   [the local Benchmarks page](http://127.0.0.1:3113/benchmarks).
+   Restart the runner after changing `.env.local`. Use the exact loopback
+   address; do not expose the runner through a proxy or tunnel.
+   If port 3113 is busy, use `npm run benchmark:reviewer -- 3115` and open
+   the page on that port instead.
+
+- **Manual:** Enter a claim and select **Search SciFact**. BM25 searches
+  abstract text and titles without calling TypeSafe. To rerank, select
+  **Rerank once with JEV** after reviewing the shortlist. One bounded
+  request sends your query and up to ten excerpts to TypeSafe under your
+  organization's account. There are no retries. On failure the BM25
+  order is kept; the attempted request may still be billed.
+- **MCP:** Use `codex mcp add evidence-desk-scifact --url http://127.0.0.1:3113/mcp/scifact`
+  or connect another local Streamable HTTP client to that endpoint.
+- **WebMCP:** Open the same local page in a supported browser. The two
+  SciFact tools register there when the workspace is enabled. If WebMCP is
+  not available, use MCP or manual search.
+
+With either agent interface, call `search_scifact` with `{"query":"your claim"}`.
+It returns the same ranked titles, SciFact document IDs, excerpts and
+ranking method as the page. Ask the agent to cite those IDs and say when
+the returned evidence does not establish an answer. Excerpts are bounded
+and can omit relevant parts of an abstract. Agents may also read a
+human-approved ordering with `get_scifact_rerank` and the displayed
+`resultId`. That ID works for 10 minutes, until the next successful rerank,
+or until the runner stops, whichever comes first. Neither tool can accept
+the key, switch sources, or start a paid request.
+
+The benchmark page shows a saved example from claim 921, with document
+IDs from the published ranking lock. [Allen AI's SciFact repository](https://github.com/allenai/scifact)
+provides the claim and corpus attribution. No abstract text is bundled
+with the hosted showcase.
+
 ## Run the 83.42 replay in Evidence Desk
 
-Use a clean Evidence Desk checkout with Node 22 and `npm ci`. Follow the
+The [hosted benchmark homepage](https://smarfaqs-ai-mteb-rehearsal.vercel.app/)
+shows the reference results and ranking pipeline. To execute a replay, use the
+local runner below; the hosted site does not start runs or need a JEV key.
+
+Use the [pinned checkout and downloadable reviewer package](https://github.com/Futoro-Ai/smartfaqs-evidence-desk/releases/tag/scifact-review-v1),
+Node 22, and `npm ci`. Follow the
 [reviewer package setup](../benchmarks/mteb_rehearsal/README.md#reproduce-8342-from-the-corpus-without-jev)
 to prepare the pinned dataset, local BGE model, two Python environments,
-and the two original receipt files (`execution.json` and `requests.jsonl`).
-Those receipts are required for this replay and are not shipped in Git.
+and the two original receipt files (`execution.json` and `requests.jsonl`)
+in the extracted package's `locked-run/` directory. Verify the checksums
+before replaying. The receipts are not shipped in Git.
 No JEV key or live service is needed. Input setup can download public files;
 the replay itself does not call JEV.
 
@@ -98,6 +159,47 @@ in the current server session; the files survive a restart.
 Stop the local server when finished. The hosted app cannot start the runner.
 An offline replay does not demonstrate fresh provider reproducibility
 or authorize a leaderboard submission.
+
+## Run the full live benchmark locally
+
+This option rebuilds all 300 candidate pools from the pinned BEIR SciFact
+corpus, requests fresh JEV 1.13 judgments in all three ranking stages,
+then scores the locked rankings with the same MTEB evaluator. It does not
+read the saved pools or JEV judgments. Its result can differ from 83.42.
+
+Use the current [GitHub main checkout](https://github.com/Futoro-Ai/smartfaqs-evidence-desk/tree/main)
+for the live runner. The pinned `scifact-review-v1` checkout above is for
+offline replay.
+
+1. Prepare the same dataset, BGE model, and interpreters from the offline
+   setup above. Set an absolute `liveKeyFile` path in `reviewer.json`.
+   The file must be owner-only (`chmod 600`) and contain your own
+   `TYPESAFE_API_KEY` as an environment-file entry. You may point to a
+   suitably protected `.env.local`. Do not put the key value in
+   `reviewer.json`, Git, the browser, or Vercel. `receipts` is only
+   required for offline replay; it may be omitted for a live-only install.
+2. Build, then run `npm run benchmark:reviewer -- /absolute/reviewer.json`
+   and open [Benchmarks](http://127.0.0.1:3113/benchmarks#live-runner).
+   Choose **Run full live benchmark** to review the plan without sending
+   any provider requests. Confirm the disclosure and choose **Approve
+   and start**. Each approval expires after five minutes, is single-use,
+   and applies only to the local setup and key file you reviewed.
+3. Budget about $2.31 per full run, assuming 55 million input tokens at
+   [$0.042 per million](https://docs.typesafe.ai/models). A $5.00 starting
+   credit should cover one typical run at that rate. The runner enforces
+   a $5.00 input-token metering cap, at most 7 request starts per second,
+   and no retries. Actual usage can vary. **Stop live run** stops new
+   dispatches and allows in-flight requests to settle; it cannot undo charges.
+4. Read the fresh nDCG@10, hit counts, and metered usage separately from
+   the offline replay. The latest run is visible in the browser; the
+   native evaluator result, ranking lock, and sanitized usage receipts
+   remain under `<output>/<run-id>/live/`. An incomplete run does not
+   produce a verified score in the app. No result is submitted.
+
+Connected MCP and WebMCP reviewers can call
+`get_scifact_live_benchmark` with `{}` to read the local plan, progress
+and result. There is no paid start, approval, or cancel tool. Visitors
+on Vercel can inspect the plan only.
 
 A committed ten-query synthetic handbook set exercises text, tables, nested
 sections, and two questions that require both passages. Run it with
@@ -541,7 +643,9 @@ the dataset.
 
 ## Remaining Limits
 
-- Retrieval is lexical BM25F; there is no embedding model or learned reranker.
+- The hosted demo and lexical baselines use BM25F. The separate local SciFact
+  replay regenerates hybrid lexical/BGE candidates and reuses recorded
+  reranking judgments.
 - SciFact does not test tables or multi-level hierarchy.
 - The local ELM set is small, private, and development-selected.
 - Exact sentence recall is stricter than retrieval of a larger paragraph that

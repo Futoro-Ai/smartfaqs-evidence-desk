@@ -29,9 +29,11 @@ const verificationSchema = z.object({
 });
 const path = z.string().refine(isAbsolute);
 const configSchema = z.strictObject({
-  dataset: path, model: path, mtebPython: path, bgePython: path, receipts: path, output: path,
+  dataset: path, model: path, mtebPython: path, bgePython: path, output: path,
+  receipts: path.optional(), liveKeyFile: path.optional(),
 });
-type Config = z.infer<typeof configSchema>;
+export type ReviewerConfig = z.infer<typeof configSchema>;
+type ReplayConfig = ReviewerConfig & { receipts: string };
 type Job = { run: ReplayRun; dir: string; started: number };
 // Next bundles the two route handlers separately in the same local process.
 const processState = globalThis as typeof globalThis & { evidenceDeskOfflineReplay?: Job };
@@ -47,19 +49,22 @@ export function isReviewerOrigin(request: Request, port: string, requireOrigin: 
     (site === null || site === "same-origin" || site === "none");
 }
 
-function readSmallFile(path: string, maxBytes: number): string {
+export function readSmallFile(path: string, maxBytes: number): string {
   const stat = statSync(path);
   if (!stat.isFile() || stat.size > maxBytes) throw new Error("invalid_local_artifact");
   return readFileSync(path, "utf8");
 }
 
-export function reviewerAccess(request: Request, requireOrigin = false) {
-  const file = process.env.EVIDENCE_DESK_REVIEW_CONFIG;
+export function localReviewerPort(): string | undefined {
   const port = process.env.EVIDENCE_DESK_REVIEW_PORT;
-  if (process.env.VERCEL === "1" || !file || !port ||
-      !/^[1-9][0-9]{3,4}$/.test(port) || Number(port) < 1024 || Number(port) > 65535) {
-    return { allowed: false, status: 404 } as const;
-  }
+  if (!process.env.VERCEL && !process.env.VERCEL_ENV && port &&
+      /^[1-9][0-9]{3,4}$/.test(port) && Number(port) >= 1024 && Number(port) <= 65535) return port;
+}
+
+export function reviewerConfigAccess(request: Request, requireOrigin = false) {
+  const file = process.env.EVIDENCE_DESK_REVIEW_CONFIG;
+  const port = localReviewerPort();
+  if (!file || !port) return { allowed: false, status: 404 } as const;
   if (!isReviewerOrigin(request, port, requireOrigin)) return { allowed: false, status: 403 } as const;
   try {
     const config = configSchema.parse(JSON.parse(readSmallFile(file, 4096)));
@@ -71,6 +76,47 @@ export function reviewerAccess(request: Request, requireOrigin = false) {
     return { allowed: true, config, origin: "http://127.0.0.1:" + port } as const;
   } catch {
     return { allowed: false, status: 404 } as const;
+  }
+}
+
+export function reviewerAccess(request: Request, requireOrigin = false) {
+  const access = reviewerConfigAccess(request, requireOrigin);
+  if (!access.allowed) return access;
+  const { receipts } = access.config;
+  return receipts ? { ...access, config: { ...access.config, receipts } }
+    : { allowed: false, status: 404 } as const;
+}
+
+export function launchReviewer(config: ReviewerConfig, dir: string, mode:
+  { receipts: string } | { liveKeyFile: string; approvedKeyIdentity: string }) {
+  mkdirSync(dir, { mode: 0o700 });
+  const log = openSync(join(dir, "runner.log"), "wx", 0o600);
+  try {
+    const grouped = process.platform !== "win32";
+    const live = "liveKeyFile" in mode;
+    const work = join(dir, live ? "live" : "replay");
+    const transport = live ? ["--live-key-file", mode.liveKeyFile] : ["--receipts", mode.receipts];
+    const child = spawn(config.mtebPython, ["-B", join(process.cwd(), "benchmarks/mteb_rehearsal/scifact_search_protocol.py"),
+      config.dataset, config.model, config.bgePython, work, "--node", process.execPath, ...transport], {
+      cwd: process.cwd(), stdio: ["ignore", log, log], detached: grouped,
+      env: { NODE_ENV: "production", PATH: process.env.PATH, HOME: dir, TMPDIR: dir,
+        HF_HUB_OFFLINE: "1", HF_DATASETS_OFFLINE: "1", HF_HUB_DISABLE_TELEMETRY: "1", TRANSFORMERS_OFFLINE: "1",
+        EVIDENCE_DESK_PROGRESS_FILE: join(dir, "progress.jsonl"),
+        ...(live ? { EVIDENCE_DESK_CANCEL_FILE: join(dir, "cancel"),
+          EVIDENCE_DESK_LIVE_KEY_ID: mode.approvedKeyIdentity } : {}) },
+    });
+    function stop() {
+      if (!child.pid) return;
+      try {
+        if (grouped) process.kill(-child.pid, "SIGKILL");
+        else child.kill();
+      } catch {
+        // The process may already have exited.
+      }
+    }
+    return { child, stop, work };
+  } finally {
+    closeSync(log);
   }
 }
 
@@ -116,12 +162,10 @@ export function replayStatus(runId?: string): ReplayStatus {
   return { available: true, run: job.run };
 }
 
-export function startReplay(config: Config): ReplayStatus {
+export function startReplay(config: ReplayConfig): ReplayStatus {
   if (processState.evidenceDeskOfflineReplay?.run.state === "running") return replayStatus();
   const id = randomUUID();
   const dir = join(config.output, id);
-  const work = join(dir, "replay");
-  const progressFile = join(dir, "progress.jsonl");
   const run: ReplayRun = { id, state: "running", elapsedSeconds: 0, counts: progressCounts("") };
   const started = Date.now();
   processState.evidenceDeskOfflineReplay = { run, dir, started };
@@ -133,50 +177,28 @@ export function startReplay(config: Config): ReplayStatus {
   }
 
   try {
-    mkdirSync(dir, { mode: 0o700 });
-    const log = openSync(join(dir, "runner.log"), "wx", 0o600);
-    try {
-      const grouped = process.platform !== "win32";
-      const child = spawn(config.mtebPython, ["-B", join(process.cwd(), "benchmarks/mteb_rehearsal/scifact_search_protocol.py"),
-        config.dataset, config.model, config.bgePython, work, "--node", process.execPath, "--receipts", config.receipts], {
-        cwd: process.cwd(), stdio: ["ignore", log, log], detached: grouped,
-        env: { NODE_ENV: "production", PATH: process.env.PATH, HOME: dir, TMPDIR: dir, HF_HUB_OFFLINE: "1",
-          HF_DATASETS_OFFLINE: "1", HF_HUB_DISABLE_TELEMETRY: "1", TRANSFORMERS_OFFLINE: "1",
-          EVIDENCE_DESK_PROGRESS_FILE: progressFile },
-      });
-      const stop = () => {
-        if (!child.pid) return;
-        try {
-          if (grouped) process.kill(-child.pid, "SIGKILL");
-          else child.kill();
-        } catch {
-          // The process may already have exited.
-        }
-      };
-      let timedOut = false;
-      const timer = setTimeout(() => { timedOut = true; stop(); }, maxRuntime);
-      process.once("exit", stop);
-      child.once("error", () => fail("start_failed"));
-      child.once("close", (code) => {
-        clearTimeout(timer);
-        process.removeListener("exit", stop);
-        if (run.state !== "running") return;
-        if (timedOut || code !== 0) {
-          fail(timedOut ? "timed_out" : "replay_failed");
-          return;
-        }
-        replayStatus(id);
-        try {
-          run.result = verifiedResult(readSmallFile(join(work, "verification.json"), 16 * 1024));
-          for (const { id, total } of stages) run.counts[id] = total;
-          run.state = "passed";
-        } catch {
-          fail("verification_failed");
-        }
-      });
-    } finally {
-      closeSync(log);
-    }
+    const { child, stop, work } = launchReviewer(config, dir, { receipts: config.receipts });
+    let timedOut = false;
+    const timer = setTimeout(() => { timedOut = true; stop(); }, maxRuntime);
+    process.once("exit", stop);
+    child.once("error", () => fail("start_failed"));
+    child.once("close", (code) => {
+      clearTimeout(timer);
+      process.removeListener("exit", stop);
+      if (run.state !== "running") return;
+      if (timedOut || code !== 0) {
+        fail(timedOut ? "timed_out" : "replay_failed");
+        return;
+      }
+      replayStatus(id);
+      try {
+        run.result = verifiedResult(readSmallFile(join(work, "verification.json"), 16 * 1024));
+        for (const { id, total } of stages) run.counts[id] = total;
+        run.state = "passed";
+      } catch {
+        fail("verification_failed");
+      }
+    });
   } catch {
     fail("start_failed");
   }

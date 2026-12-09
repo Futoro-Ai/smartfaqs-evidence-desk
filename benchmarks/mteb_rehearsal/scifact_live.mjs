@@ -1,33 +1,23 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { constants, fstatSync, openSync, closeSync, readFileSync, mkdirSync, writeFileSync, appendFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { request } from "node:https";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { setTimeout as sleep } from "node:timers/promises";
-import { parseEnv } from "node:util";
+import limits from "./scifact-live-limits.json" with { type: "json" };
 import { inputs } from "./scifact_dry_run.mjs";
+import { readLiveKeyFile } from "./scifact_live_key.mjs";
+import { reportProgress } from "./scifact_progress.mjs";
 
-const model = "jev-1.13.0", cap = 10.60, price = .042 / 1e6;
-const perRequest = 64000, tokenBudget = Math.floor(cap / price);
+const { model, meteredBudgetUsd: cap, requestReserveTokens: perRequest } = limits;
+const price = limits.referenceInputPricePerMillionUsd / 1e6;
+const tokenBudget = Math.floor(cap / price);
 const stages = ["full_text", "source_grade", "pairwise"];
 const sha = s => createHash("sha256").update(s).digest("hex");
 const keys = (obj, names) => assert.deepEqual(Object.keys(obj).sort(), [...names].sort());
 const prob = n => Number.isFinite(n) && n >= 0 && n <= 1;
 const message = label => Object.assign(new Error(label), { safeCode: label });
-
-function privateKey(path) {
-  const fd = openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW);
-  try {
-    const st = fstatSync(fd);
-    assert(st.isFile() && st.uid === process.getuid() && !(st.mode & 0o077) && st.size <= 16384);
-    const key = parseEnv(readFileSync(fd, "utf8")).TYPESAFE_API_KEY;
-    assert(key && /^[!-~]+$/.test(key));
-    return key;
-  } finally {
-    closeSync(fd);
-  }
-}
 
 function liveTransport(body, apiKey) {
   return new Promise((resolve, reject) => {
@@ -115,8 +105,8 @@ function fakeResponse(body) {
 }
 
 function waitForWindow(now, last, recent, weight) {
-  let next = Math.max(now, last + 144);
-  while (recent.filter(x => x.at + 1000 > next).reduce((n, x) => n + x.weight, weight) > 90000) {
+  let next = Math.max(now, last + limits.minStartSpacingMs);
+  while (recent.filter(x => x.at + 1000 > next).reduce((n, x) => n + x.weight, weight) > limits.estimatedInputTokensPerSecond) {
     next = recent.find(x => x.at + 1000 > next).at + 1000;
   }
   return next;
@@ -126,15 +116,17 @@ export async function runRanking(queue, dest, mode, keyFile) {
   const fake = mode === "fake";
   assert(queue.length > 0 && queue.length <= 300);
   assert((fake && !keyFile) || (mode === "live" && keyFile));
-  const apiKey = fake ? null : privateKey(keyFile);
+  const apiKey = fake ? null : readLiveKeyFile(keyFile, process.env.EVIDENCE_DESK_LIVE_KEY_ID).key;
+  const cancelFile = process.env.EVIDENCE_DESK_CANCEL_FILE;
+  const cancelled = () => cancelFile && existsSync(cancelFile);
   mkdirSync(dest, { mode: 0o700 });
   const save = (name, v) => writeFileSync(join(dest, name), JSON.stringify(v) + "\n", { mode: 0o600, flag: "wx" });
   const log = (v) => appendFileSync(join(dest, "requests.jsonl"), JSON.stringify(v) + "\n", { mode: 0o600 });
   const start = performance.now();
   let spent = 0, outputTokens = 0, requests = 0, settled = 0, unknown = 0, last = -Infinity, stop = null;
   const recent = [], inFlight = new Set(), stageStats = {};
-  const base = { mode, model, max_requests_per_second: 7, retries: 0, cap_usd: cap,
-    per_request_reserve_tokens: perRequest, qrels_read: false, price_per_million_input: .042 };
+  const base = { mode, model, max_requests_per_second: limits.maxRequestsPerSecond, retries: limits.retries, cap_usd: cap,
+    per_request_reserve_tokens: perRequest, qrels_read: false, price_per_million_input: limits.referenceInputPricePerMillionUsd };
   save("identity.json", base);
   let state = queue.map(([id, gen]) => ({ id, gen, step: gen.next() }));
   for (const stage of stages) {
@@ -142,6 +134,8 @@ export async function runRanking(queue, dest, mode, keyFile) {
     state.forEach(q => { q.results = []; });
     const jobs = state.flatMap(q => q.step.value.map((body, i) => ({ q, i, body })));
     stats.planned = jobs.length;
+    let stageSettled = 0;
+    reportProgress(stage, 0, jobs.length);
     for (const { q, i, body } of jobs) {
       if (stop) break;
       assert.equal(body.model, model);
@@ -151,7 +145,8 @@ export async function runRanking(queue, dest, mode, keyFile) {
       // window uses a padded workload estimate; a 429 stops instead of retrying.
       const weight = Math.ceil(bytes * .35) + 1024;
       while (!stop) {
-        if (spent + (inFlight.size + unknown + 1) * perRequest > tokenBudget || inFlight.size >= 16) {
+        if (cancelled()) { stop = "cancelled"; break; }
+        if (spent + (inFlight.size + unknown + 1) * perRequest > tokenBudget || inFlight.size >= limits.maxInFlight) {
           if (!inFlight.size) { stop = "budget_cap"; break; }
           await Promise.race(inFlight);
           continue;
@@ -195,12 +190,15 @@ export async function runRanking(queue, dest, mode, keyFile) {
           record.reason = reason;
         }
         log({ event: "settled", ...record });
+        if (++stageSettled % 30 === 0) reportProgress(stage, stageSettled, jobs.length);
         if (++settled % 180 === 0 || stop) console.log(JSON.stringify({stage, settled, requests, cost_usd: fake ? 0 : spent * price, stop}));
       })();
       inFlight.add(job);
       job.then(() => inFlight.delete(job), () => { inFlight.delete(job); stop ??= "receipt_write_failed"; });
     }
     await Promise.allSettled(inFlight);
+    reportProgress(stage, stageSettled, jobs.length);
+    if (cancelled()) stop ??= "cancelled";
     if (stop) break;
     state.forEach(q => { q.step = q.gen.next(q.results); });
     console.log(JSON.stringify({ stage_complete: stage, ...stats }));
