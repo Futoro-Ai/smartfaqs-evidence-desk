@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // The local reviewer installs benchmark dependencies here.
+    ".local/**",
   ]),
 ]);
 

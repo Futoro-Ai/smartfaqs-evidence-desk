@@ -13,13 +13,10 @@ import styles from "./page.module.css";
 
 const example = "Participating in six months of physical activity improves cognitive functioning.";
 const localUrl = "http://127.0.0.1:3113";
-const prepare = "npm run benchmark:beir-scifact:prepare";
 const setupCommands = `git clone ${repositoryUrl}.git
 cd smartfaqs-evidence-desk
 npm ci
-${prepare}
-npm run build
-test -f .env.local || cp .env.example .env.local`;
+npm run benchmark:setup -- --search-only`;
 const messages = {
   corpus_required: "The SciFact corpus is not installed. Follow the local setup below.",
   ready: "Local SciFact search ready.",
@@ -130,9 +127,8 @@ export default function SciFactSearch() {
       <p id="scifact-mode" className={mode === "showcase" ? styles.searchNotice : styles.note}
         role="status" aria-label="SciFact search status">
         {mode === "showcase" ? <>
-          <strong>Showcase mode.</strong>{" "}This web demo shows what the local app looks like.
-          Search and JEV reranking are disabled here. Search only works on a local installation
-          configured with your own JEV API key.
+          <strong>Showcase mode.</strong>{" "}Search and JEV reranking are disabled here.
+          They require a local installation with your own JEV API key.
         </> : notice || (pending === "search" ? "Searching SciFact..." : pending === "rerank" ? "Reranking with JEV..."
           : result ? `${result.results.length} ${result.results.length === 1 ? "result" : "results"} · ${result.method === "bm25" ? "BM25" : "JEV 1.13"}`
           : messages[mode])}
@@ -147,8 +143,8 @@ export default function SciFactSearch() {
           </button>
         </div>
       </form>
-      {!ready && <p className={styles.note}><strong>Saved example:</strong> Benchmark claim 921 ranked SciFact documents
-        {" "}1642727, 2424794, and 57574395 first through third. See the <a href="#reviewer-package">locked rankings</a>.
+      {!ready && <p className={styles.note}><strong>Saved example:</strong> The benchmark ranked SciFact documents
+        {" "}1642727, 2424794, and 57574395 first through third for claim 921. See the <a href="#reviewer-package">locked rankings</a>.
         {" "}<a href="https://github.com/allenai/scifact">SciFact claim source</a>.</p>}
       {result && packet && (
         <div className={styles.setup}>
@@ -163,7 +159,7 @@ export default function SciFactSearch() {
             </div>
           )}
           {result.resultId && <p>Share with your agent: <code>{`get_scifact_rerank({"resultId":"${result.resultId}"})`}</code>.
-            Available for 10 minutes or until another rerank succeeds.</p>}
+            Available for up to 10 minutes, until another rerank succeeds, or until the local runner stops.</p>}
           <ol className={styles.searchResults} aria-label="Ranked SciFact abstracts">
             {result.results.map(({ rank, documentId, title, excerpt }) => (
               <li key={documentId} data-document-id={documentId} value={rank}>
@@ -178,11 +174,11 @@ export default function SciFactSearch() {
 
       <div id="scifact-local-setup" className={styles.setup}>
         <h3>Run locally</h3>
-        <p>Use Node.js 22.18+ and <code>unzip</code>. The setup downloads and checksums public BEIR SciFact data in an ignored local directory. No database, Python, or model download is needed for interactive BM25.</p>
+        <p>If you ran the <a href="#local-runner">full benchmark setup</a>, skip these search-only commands. For search alone, use Node.js 22.18+, npm 10+, and <code>unzip</code> on macOS or Linux. No database, Python, or model download is needed for BM25.</p>
         <pre><code>{setupCommands}</code></pre>
-        <p>In <code>.env.local</code>, set <code>TYPESAFE_API_KEY</code> to your own TypeSafe key. Keep that file private and out of Git. Never add the key to Vercel or paste it into a page, chat, or tool call. An empty key leaves interactive search in showcase mode. BM25 only checks that a key is configured; it doesn&apos;t contact TypeSafe.</p>
+        <p><a href="#jev-key">Get your own JEV API key</a> and set <code>TYPESAFE_API_KEY</code> in the generated <code>.env.local</code>. The same key enables search and live benchmarks on a full install. BM25 itself does not contact TypeSafe.</p>
         <pre><code>npm run benchmark:reviewer</code></pre>
-        <p>Open <code>{origin}/benchmarks</code>. Restart the local runner after changing the key. Keep it on loopback; don&apos;t use a tunnel or forward the port.</p>
+        <p>Open <code>{origin}/benchmarks</code>. Refresh the page after changing the key. Keep the runner on loopback; don&apos;t use a tunnel or forward the port.</p>
         <dl className={styles.connect}>
           <div><dt>Manual</dt><dd>Enter a question or claim and select <strong>Search SciFact</strong>. Review the ranked abstracts. Only <strong>Rerank once with JEV</strong> can send them to TypeSafe.</dd></div>
           <div><dt>MCP</dt><dd>Connect a local Streamable HTTP client. In Codex:</dd>

@@ -8,6 +8,10 @@ import { reportProgress } from "./scifact_progress.mjs";
 
 const stages = ["full_text", "source_grade", "pairwise"];
 const expected = [1899, 601, 3440];
+export const scifactReceiptHashes = Object.freeze({
+  "execution.json": "cce613a0bf57b1c945ada4a4b51302452d25cd6c8b9c67135216090f9ae2b82f",
+  "requests.jsonl": "233de693c78808c4f01e4d4a4751c279ccbf26d93a864b56401fd4a44cbb2545",
+});
 const sha = value => createHash("sha256").update(value).digest("hex");
 const pinned = (file, hash) => {
   const bytes = readFileSync(file);
@@ -17,11 +21,11 @@ const pinned = (file, hash) => {
 const rows = bytes => bytes.toString("utf8").trimEnd().split("\n").map(line => JSON.parse(line));
 
 function readArchive(archive) {
-  const executionBytes = pinned(join(archive, "execution.json"), "cce613a0bf57b1c945ada4a4b51302452d25cd6c8b9c67135216090f9ae2b82f");
+  const executionBytes = pinned(join(archive, "execution.json"), scifactReceiptHashes["execution.json"]);
   const execution = JSON.parse(executionBytes);
   assert.deepEqual([execution.mode, execution.status, execution.model, execution.requests, execution.settled, execution.unknown_usage, execution.retries, execution.qrels_read],
     ["live", "COMPLETE", "jev-1.13.0", 5940, 5940, 0, 0, false]);
-  const receiptSha256 = "233de693c78808c4f01e4d4a4751c279ccbf26d93a864b56401fd4a44cbb2545";
+  const receiptSha256 = scifactReceiptHashes["requests.jsonl"];
   const requestBytes = pinned(join(archive, "requests.jsonl"), receiptSha256);
   const dispatch = new Map(), settled = new Map();
   for (const r of rows(requestBytes)) {
