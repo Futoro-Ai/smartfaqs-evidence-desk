@@ -43,11 +43,13 @@ The [hosted benchmark homepage](https://smarfaqs-ai-mteb-rehearsal.vercel.app/)
 shows the reference results and ranking pipeline. To execute a replay, use the
 local runner below; the hosted site does not start runs or need a JEV key.
 
-Use a clean Evidence Desk checkout with Node 22 and `npm ci`. Follow the
+Use the [pinned checkout and downloadable reviewer package](https://github.com/Futoro-Ai/smartfaqs-evidence-desk/releases/tag/scifact-review-v1),
+Node 22, and `npm ci`. Follow the
 [reviewer package setup](../benchmarks/mteb_rehearsal/README.md#reproduce-8342-from-the-corpus-without-jev)
 to prepare the pinned dataset, local BGE model, two Python environments,
-and the two original receipt files (`execution.json` and `requests.jsonl`).
-Those receipts are required for this replay and are not shipped in Git.
+and the two original receipt files (`execution.json` and `requests.jsonl`)
+in the extracted package's `locked-run/` directory. Verify the checksums
+before replaying. The receipts are not shipped in Git.
 No JEV key or live service is needed. Input setup can download public files;
 the replay itself does not call JEV.
 

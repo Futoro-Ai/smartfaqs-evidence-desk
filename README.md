@@ -107,9 +107,10 @@ nDCG@10** on **300 queries**, matching all **5,940** recorded request hashes.
 This verifies an offline replay, not a fresh JEV run or an MTEB leaderboard
 result. The public SciFact test set was inspected during development.
 
-Follow the [reviewer quickstart](docs/BENCHMARKS.md#run-the-8342-replay-in-evidence-desk)
-to prepare the pinned public dataset, model, and Python environments. You
-also need the original receipt files, which are not shipped in Git. No JEV
+Download the [reviewer package](https://github.com/Futoro-Ai/smartfaqs-evidence-desk/releases/tag/scifact-review-v1)
+for the original receipts, native MTEB result, verification report, and
+checksums. Follow the [reviewer quickstart](docs/BENCHMARKS.md#run-the-8342-replay-in-evidence-desk)
+to prepare the pinned public dataset, model, and Python environments. No JEV
 key is needed for the replay.
 
 ```bash

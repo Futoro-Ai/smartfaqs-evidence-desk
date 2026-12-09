@@ -1,10 +1,10 @@
 "use client";
 
-import { ArrowDown, ArrowUpRight, Check, CircleAlert, Clock, FlaskConical, Play } from "lucide-react";
+import { ArrowDown, ArrowUpRight, Check, CircleAlert, Clock, Download, FlaskConical, Play } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { benchmarkTools, stages, startInput, statusInput, type ReplayStatus } from "@/lib/benchmarks/contracts";
-import { formatNdcg10, reviewerGuideUrl, sciFactReference } from "@/lib/benchmarks/reference";
+import { formatNdcg10, repositoryUrl, reviewerGuideUrl, reviewerPackage, sciFactReference } from "@/lib/benchmarks/reference";
 import { isWebMcpAvailable, type WebMcpModelContext } from "@/lib/webmcp/adapter";
 import styles from "./page.module.css";
 
@@ -103,8 +103,8 @@ export default function BenchmarksPage() {
     <main className={styles.page}>
       <header className={styles.header}>
         <span className={styles.brand}><FlaskConical size={17} aria-hidden="true" /> SmartFAQs Evidence Desk</span>
-        <a className={styles.textLink} href="https://github.com/Futoro-Ai/smartfaqs-evidence-desk">
-          Source on GitHub <ArrowUpRight size={15} aria-hidden="true" />
+        <a className={styles.textLink} href={repositoryUrl}>
+          GitHub repository <ArrowUpRight size={15} aria-hidden="true" />
         </a>
       </header>
       <section className={styles.reference} aria-labelledby="benchmark-heading">
@@ -139,7 +139,25 @@ export default function BenchmarksPage() {
         <p className={styles.note}>The replay made no new JEV calls. SciFact test queries were inspected during development, so this is neither an independent holdout nor a leaderboard submission.</p>
       </section>
 
-      <section id="local-runner" className={styles.localRunner} aria-labelledby="runner-heading">
+      <section id="reviewer-package" className={styles.section} aria-labelledby="reviewer-heading">
+        <div className={styles.summary}>
+          <div>
+            <h2 id="reviewer-heading">Reviewer package</h2>
+            <p>Download the locked rankings and exact JEV receipts. Rescore the saved rankings first, or use the same receipts to verify the full offline replay from the public SciFact corpus.</p>
+          </div>
+          <a className={styles.run} href={reviewerPackage.archive}>
+            <Download size={16} aria-hidden="true" /> Download reviewer package
+          </a>
+        </div>
+        <ul className={styles.artifacts}>
+          {reviewerPackage.links.map(({ label, href }) => (
+            <li key={label}><a href={href} className={styles.textLink}>{label}</a></li>
+          ))}
+        </ul>
+        <p className={styles.note}>The original run ranked frozen candidate pools. The offline replay rebuilds those pools and reuses only exact-match judgments. Neither is a fresh end-to-end retrieval submission.</p>
+      </section>
+
+      <section id="local-runner" className={styles.section} aria-labelledby="runner-heading">
         <div className={styles.summary}>
           <div>
             <h2 id="runner-heading">Run the offline benchmark</h2>
@@ -163,7 +181,7 @@ export default function BenchmarksPage() {
         </div>
 
         <div className={styles.setup}>
-          <p>Use Node 22 and run <code>npm ci</code> in the checkout. The <a href={reviewerGuideUrl}>reviewer setup guide</a> covers the pinned SciFact dataset, BGE model, Python environments, and runner configuration. You also need the original receipt files, which are not included in Git.</p>
+          <p>Use Node 22 and run <code>npm ci</code> in the pinned checkout from the <a href={reviewerGuideUrl}>reviewer setup guide</a>. The guide covers the SciFact dataset, BGE model, Python environments, and runner configuration. Set the configuration&apos;s <code>receipts</code> path to the extracted package&apos;s <code>locked-run</code> directory.</p>
           <pre><code>{"npm run build\nnpm run benchmark:reviewer -- /absolute/reviewer.json"}</code></pre>
           <p>Open <code>http://127.0.0.1:3113/benchmarks</code> and select <strong>Run offline replay</strong>. Agents can use the local MCP endpoint at <code>http://127.0.0.1:3113/mcp/benchmarks</code> or WebMCP in a supported browser. The hosted page displays results but cannot start a replay.</p>
         </div>

@@ -14,8 +14,22 @@ export const sciFactReference = {
   ],
 } as const;
 
-export const reviewerGuideUrl =
-  "https://github.com/Futoro-Ai/smartfaqs-evidence-desk/blob/main/docs/BENCHMARKS.md#run-the-8342-replay-in-evidence-desk";
+export const repositoryUrl = "https://github.com/Futoro-Ai/smartfaqs-evidence-desk";
+const reviewerRevision = "95d75909227e601f708e569ef3c65f175ece3b05";
+const reviewerSourceUrl = repositoryUrl + "/blob/" + reviewerRevision;
+const reviewerAssetsUrl = repositoryUrl + "/releases/download/scifact-review-v1";
+
+export const reviewerGuideUrl = reviewerSourceUrl + "/docs/BENCHMARKS.md#run-the-8342-replay-in-evidence-desk";
+export const reviewerPackage = {
+  archive: reviewerAssetsUrl + "/evidence-desk-scifact-review-v1.zip",
+  links: [
+    { label: "MTEB result (SciFact.json)", href: reviewerAssetsUrl + "/SciFact.json" },
+    { label: "Offline verification report", href: reviewerAssetsUrl + "/verification.json" },
+    { label: "SHA-256 checksums", href: reviewerAssetsUrl + "/SHA256SUMS" },
+    { label: "Pinned SearchProtocol source", href: reviewerSourceUrl + "/benchmarks/mteb_rehearsal/scifact_search_protocol.py" },
+    { label: "Benchmark disclosure", href: reviewerSourceUrl + "/benchmarks/mteb_rehearsal/submission/README.md#prior-inspection-and-limits" },
+  ],
+} as const;
 
 export function formatNdcg10(score: number): string {
   return (100 * score).toFixed(2);

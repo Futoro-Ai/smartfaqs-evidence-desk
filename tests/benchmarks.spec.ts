@@ -21,6 +21,13 @@ test("ordinary deployments show the page without enabling a runner or benchmark 
   await expect(page.getByRole("region", { name: "Evidence review workspace" })).toBeVisible();
   await page.getByRole("link", { name: "Benchmarks", exact: true }).click();
   await expect(page.getByRole("heading", { name: "SciFact retrieval benchmark", exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "GitHub repository", exact: true })).toHaveAttribute("href",
+    "https://github.com/Futoro-Ai/smartfaqs-evidence-desk");
+  const reviewer = page.getByRole("region", { name: "Reviewer package" });
+  await expect(reviewer.getByRole("link", { name: "Download reviewer package", exact: true })).toHaveAttribute("href",
+    /\/releases\/download\/scifact-review-v1\/evidence-desk-scifact-review-v1\.zip$/);
+  await expect(reviewer.getByRole("link", { name: "MTEB result (SciFact.json)", exact: true })).toBeVisible();
+  await expect(reviewer.getByRole("link", { name: "Pinned SearchProtocol source", exact: true })).toHaveAttribute("href", /\/blob\/[a-f0-9]{40}\//);
   await expect(page.getByRole("table", { name: "Ranking stage results" })).toContainText("83.42");
   await expect(page.getByRole("link", { name: "reviewer setup guide" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Benchmark pipeline" })).toBeVisible();
@@ -41,6 +48,7 @@ test("only the rehearsal hostname serves the benchmark at its root", async ({ re
   expect(html).toContain("<title>SciFact retrieval benchmark | SmartFAQs Evidence Desk</title>");
   expect(html).toContain("83.42");
   expect(html).toContain("Benchmark pipeline");
+  expect(html).toContain("Reviewer package");
   expect(html).not.toContain("Evidence review workspace");
   expect((await request.post("/benchmarks/replay", { headers })).status()).toBe(404);
   const ordinary = await request.get("/", { headers: { host: "smartfaqs-evidence-desk.vercel.app" } });
