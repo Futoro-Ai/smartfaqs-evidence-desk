@@ -112,6 +112,21 @@ JEV 1.13 runner and request/spend limits. A fresh live evaluation and any
 upstream submission are separate decisions; receipt mode cannot make live
 calls.
 
+The [local Benchmarks page](../../docs/BENCHMARKS.md#run-the-full-live-benchmark-locally)
+wraps the live adapter with a separate reviewer approval. To exercise the
+same corpus-to-score path offline without approving spend or supplying a
+key, use the CLI-only mock transport:
+
+```sh
+"$scratch/mteb/bin/python" -B "$bench/scifact_search_protocol.py" \
+  "$DATA" "$scratch/model" "$scratch/bge/bin/python" "$scratch/mock-mteb" \
+  --mock-jev
+```
+
+`fresh-summary.json` must identify `mock_jev_benchmark`, all 300 queries,
+and zero provider calls. Its scores verify wiring only, not retrieval or
+reranker quality. No app route or agent tool can select this transport.
+
 ## Quick start: historical 83.13 replay
 
 Run this from the root of an Evidence Desk checkout containing this package.
@@ -227,8 +242,9 @@ the planner. The receipt stores hashes, counts, and estimates, not request text.
 The archive matches **5,922 requests** (1,899 full text, 601 source grade, and
 3,422 pairwise). The expected provider cost is about **$2.21** for **52.7 million
 input tokens** at the [published rate](https://docs.typesafe.ai/models), based
-on historical usage per stage. The conservative bytes-plus-overhead reservation
-is **$10.60**. These are estimates, not spend authorization or an invoice.
+on historical usage per stage. The historical conservative bytes-plus-overhead
+reservation was **$10.60**; it is not the current runner cap. These are
+estimates, not spend authorization or an invoice.
 The modeled runtime is about **14 minutes** at 7 requests/sec, zero retries,
 16 in flight, a 1.5-second response assumption and a 90k estimated input-token
 rolling cap. Pacing with full conservative reservations instead would take
@@ -250,8 +266,11 @@ node scifact_live.mjs fake /path/to/extracted/scifact "$scratch/fake-run"
 Only with separate budget and provider authorization, use the pinned
 `jev-1.13.0` live runner. Set `key_file` to the path of a private file
 containing `TYPESAFE_API_KEY`; do not put the key value in the command or repo.
-The runner is bounded to **$10.60**, at most **7 requests per second**, and
-**no retries**. It stops on unmetered failures rather than assuming no charge.
+For planning, allow **$2.31** at approximately **55 million input tokens**
+and $0.042 per million. A **$5.00** starting credit should cover one typical
+run at that rate. The current runner's metering cap is **$5.00**, with at
+most **7 requests per second** and **no retries**. It stops on unmetered
+failures rather than assuming no charge.
 
 ```sh
 node scifact_live.mjs live /path/to/extracted/scifact "$scratch/live-run" "$key_file"

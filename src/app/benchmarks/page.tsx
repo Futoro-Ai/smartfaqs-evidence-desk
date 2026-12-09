@@ -7,6 +7,8 @@ import { benchmarkTools, stages, startInput, statusInput, type ReplayStatus } fr
 import { formatNdcg10, repositoryUrl, reviewerGuideUrl, reviewerPackage, sciFactReference } from "@/lib/benchmarks/reference";
 import { isWebMcpAvailable, type WebMcpModelContext } from "@/lib/webmcp/adapter";
 import styles from "./page.module.css";
+import SciFactSearch from "./scifact-search";
+import LiveBenchmark from "./live-benchmark";
 
 async function accessReplay(init?: RequestInit, runId?: string): Promise<ReplayStatus> {
   const url = "/benchmarks/replay" + (runId ? "?runId=" + encodeURIComponent(runId) : "");
@@ -139,6 +141,8 @@ export default function BenchmarksPage() {
         <p className={styles.note}>The replay made no new JEV calls. SciFact test queries were inspected during development, so this is neither an independent holdout nor a leaderboard submission.</p>
       </section>
 
+      <SciFactSearch />
+
       <section id="reviewer-package" className={styles.section} aria-labelledby="reviewer-heading">
         <div className={styles.summary}>
           <div>
@@ -195,6 +199,8 @@ export default function BenchmarksPage() {
           <div><dt>New JEV calls</dt><dd>{run.result.providerCalls}</dd></div>
         </dl>
       )}
+
+      <LiveBenchmark />
 
       <section aria-labelledby="stages-heading">
         <h2 id="stages-heading" className={styles.sectionTitle}>Benchmark pipeline</h2>

@@ -6,8 +6,9 @@ import { prepareQuery } from "./scifact_dry_run.mjs";
 import { retrievePools } from "./scifact_regenerate.mjs";
 
 const [corpusFile, queryFile, model, python, cache, output, mode, transport, ...extra] = process.argv.slice(2);
-assert(corpusFile && queryFile && model && python && cache && output && transport && extra.length === 0 &&
-  ["receipts", "live"].includes(mode), "Expected corpus, queries, BGE, Python, cache, output and explicit transport");
+assert(corpusFile && queryFile && model && python && cache && output && extra.length === 0 &&
+  (mode === "mock" ? !transport : transport && ["receipts", "live"].includes(mode)),
+  "Expected corpus, queries, BGE, Python, cache, output and explicit transport");
 const parse = file => {
   assert(statSync(file).size <= 64 * 1024 * 1024, "Search input exceeds 64 MiB");
   return JSON.parse(readFileSync(file));
@@ -25,12 +26,12 @@ const texts = new Map(corpus.map(d => {
 }));
 assert.equal(texts.size, corpus.length);
 const claims = new Map(queries.map(q => [q._id, q.text]));
-if (mode === "live") {
+if (mode !== "receipts") {
   assert.equal(sha(corpus), "17d87479a2b9d4e91f80a14bba4f509ffe7fd57fba021b234adc7a9e958f3ea0",
-    "Live transport requires the exact public SciFact corpus");
+    "Benchmark requires the exact public SciFact corpus");
   assert.equal(sha([...queries].sort((a, b) => Number(a._id) - Number(b._id))),
     "ddc94887a7cc2029f644e56dc530c23ae11cefaf718ab26a156dfa73f819a8dc",
-    "Live transport requires the exact public SciFact test queries");
+    "Benchmark requires the exact public SciFact test queries");
 }
 const pools = retrievePools(corpus, queries, model, python, join(output, "retrieval"), cache);
 const queue = Object.entries(pools).map(([id, pool]) => [id, prepareQuery(id, claims.get(id), { pool }, texts)]);
@@ -41,5 +42,5 @@ if (mode === "receipts") {
   replayReceipts(queue, transport, ranked, { regenerated_test_pools_sha256: poolsSha256 });
 } else {
   const { runRanking } = await import("./scifact_live.mjs");
-  await runRanking(queue, ranked, "live", transport);
+  await runRanking(queue, ranked, mode === "mock" ? "fake" : "live", transport);
 }

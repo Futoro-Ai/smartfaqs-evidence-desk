@@ -11,6 +11,16 @@ catalog used by the page, WebMCP, and MCP endpoint.
 
 **Benchmark reviewers:** [Open the SciFact benchmark site](https://smarfaqs-ai-mteb-rehearsal.vercel.app/) for the results, ranking pipeline, and local replay setup.
 
+The [SciFact search workspace](https://smarfaqs-ai-mteb-rehearsal.vercel.app/#search-scifact)
+includes a saved example and manual, MCP, and WebMCP setup instructions.
+Interactive BM25 search and optional JEV reranking run only on a local
+installation configured with the reviewer's own key. The hosted page cannot
+search, receive a key, or make JEV calls.
+
+Reviewers can also [run a fresh SciFact benchmark locally](docs/BENCHMARKS.md#run-the-full-live-benchmark-locally)
+with their own private JEV key file and explicit approval. The separate
+offline replay remains keyless.
+
 The demo includes:
 
 - a working evidence search and review interface;
@@ -47,7 +57,8 @@ npm run dev
 
 Open [http://localhost:3000](http://localhost:3000).
 
-The application does not require an API key, database, or external service.
+The synthetic demo does not require an API key, database, or external service.
+For local search of the pinned SciFact corpus, see [Search SciFact locally](docs/BENCHMARKS.md#search-scifact-locally).
 
 The shipped corpus is fictional. Private or third-party Docling exports can be
 converted only into ignored local output and cannot pass the public-catalog
