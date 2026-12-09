@@ -18,8 +18,12 @@ async function installWebMcpShim(page: Page) {
 test("ordinary deployments show the page without enabling a runner or benchmark tools", async ({ page, request }) => {
   await installWebMcpShim(page);
   await page.goto("/");
-  await page.getByRole("link", { name: "Benchmarks" }).click();
+  const feature = page.getByRole("region", { name: "SciFact benchmark" });
+  await expect(feature.getByText("83.42", { exact: true })).toBeVisible();
+  await feature.getByRole("link", { name: "View Benchmarks" }).click();
   await expect(page.getByRole("heading", { name: "Benchmarks", exact: true })).toBeVisible();
+  await expect(page.getByRole("table", { name: "Ranking stage results" })).toContainText("83.42");
+  await expect(page.getByRole("link", { name: "Reviewer setup guide" })).toBeVisible();
   await expect(page.getByRole("status")).toHaveText("Start the local reviewer runner to enable replay.");
   await expect(page.getByRole("button", { name: "Run offline replay" })).toBeDisabled();
   expect(await page.evaluate(() => Object.keys(window.__evidenceDeskTools))).not.toContain("start_scifact_replay");

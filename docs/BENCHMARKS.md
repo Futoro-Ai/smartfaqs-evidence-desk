@@ -541,7 +541,9 @@ the dataset.
 
 ## Remaining Limits
 
-- Retrieval is lexical BM25F; there is no embedding model or learned reranker.
+- The hosted demo and lexical baselines use BM25F. The separate local SciFact
+  replay regenerates hybrid lexical/BGE candidates and reuses recorded
+  reranking judgments.
 - SciFact does not test tables or multi-level hierarchy.
 - The local ELM set is small, private, and development-selected.
 - Exact sentence recall is stricter than retrieval of a larger paragraph that

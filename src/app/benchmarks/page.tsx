@@ -1,10 +1,11 @@
 "use client";
 
-import { ArrowLeft, Check, CircleAlert, Clock, FlaskConical, Play } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowUpRight, Check, CircleAlert, Clock, FlaskConical, Play } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
 import { benchmarkTools, stages, startInput, statusInput, type ReplayStatus } from "@/lib/benchmarks/contracts";
+import { formatNdcg10, reviewerGuideUrl, sciFactReference } from "@/lib/benchmarks/reference";
 import { isWebMcpAvailable, type WebMcpModelContext } from "@/lib/webmcp/adapter";
 import styles from "./page.module.css";
 
@@ -21,8 +22,6 @@ const failureMessages = {
   verification_failed: "The run did not produce a matching verification receipt.",
   timed_out: "The local replay exceeded its 30-minute time limit.",
 };
-
-const ndcg = (score: number) => (100 * score).toFixed(2);
 
 export default function BenchmarksPage() {
   const [status, setStatus] = useState<ReplayStatus>();
@@ -105,42 +104,70 @@ export default function BenchmarksPage() {
     <main className={styles.page}>
       <header className={styles.header}>
         <Link href="/" className={styles.back}><ArrowLeft size={16} aria-hidden="true" /> Evidence Desk</Link>
-        <span><FlaskConical size={16} aria-hidden="true" /> Local reviewer workspace</span>
+        <span><FlaskConical size={16} aria-hidden="true" /> SciFact retrieval benchmark</span>
       </header>
-      <section className={styles.summary} aria-labelledby="benchmark-heading">
-        <div>
-          <h1 id="benchmark-heading">Benchmarks</h1>
-          <h2>SciFact offline replay</h2>
-          <p>300 queries · Frozen JEV 1.13 · Expected nDCG@10: <strong>83.42</strong></p>
-          <p>Reuses recorded judgments with exact request hashes. No JEV calls or submission.</p>
+      <section className={styles.reference} aria-labelledby="benchmark-heading">
+        <div className={styles.summary}>
+          <div>
+            <h1 id="benchmark-heading">Benchmarks</h1>
+            <h2>SciFact reference result</h2>
+            <p>Verified offline replay of recorded JEV 1.13 judgments.</p>
+          </div>
+          <a className={styles.textLink} href="#local-runner">Reproduce locally <ArrowDown size={15} aria-hidden="true" /></a>
         </div>
-        <button type="button" className={styles.run} onClick={start}
-          disabled={!available || starting || run?.state === "running"}>
-          <Play size={16} aria-hidden="true" /> Run offline replay
-        </button>
+        <dl className={styles.results} aria-label="Reference replay result">
+          <div><dt>nDCG@10</dt><dd>{formatNdcg10(sciFactReference.score.ndcg10)}</dd></div>
+          <div><dt>Hit@1 / 5 / 10</dt><dd>{sciFactReference.score.hits.join(" / ")}</dd></div>
+          <div><dt>Test queries</dt><dd>{sciFactReference.queries}</dd></div>
+          <div><dt>Exact hash matches</dt><dd>{sciFactReference.matchedHashes.toLocaleString("en-US")}</dd></div>
+        </dl>
+        <table className={styles.stageTable}>
+          <caption>Ranking stage results</caption>
+          <thead><tr><th scope="col">Stage</th><th scope="col">nDCG@10</th><th scope="col">Hit@1 / 5 / 10</th></tr></thead>
+          <tbody>
+            {sciFactReference.stages.map(({ label, ndcg10, hits }) => (
+              <tr key={label}><th scope="row">{label}</th><td>{formatNdcg10(ndcg10)}</td><td>{hits.join(" / ")}</td></tr>
+            ))}
+          </tbody>
+        </table>
+        <p className={styles.note}>The replay made no new JEV calls. SciFact test queries were inspected during development, so this is neither an independent holdout nor a leaderboard submission.</p>
       </section>
 
-      <div className={styles.status}>
-        <span role="status">
-        {notice || (run?.state === "failed" && run.error ? failureMessages[run.error]
-          : run?.state === "passed" ? "Replay verified"
-          : run?.state === "running" ? "Replay running"
-          : available ? "Ready to run"
-          : status ? "Start the local reviewer runner to enable replay." : "Checking local runner...")}
-        </span>
-        {run && <span>{run.elapsedSeconds}s elapsed</span>}
-      </div>
+      <section id="local-runner" className={styles.localRunner} aria-labelledby="runner-heading">
+        <div className={styles.summary}>
+          <div>
+            <h2 id="runner-heading">Local benchmark runner</h2>
+            <p>Run the same replay on your own machine, manually or through MCP and WebMCP.</p>
+            <a className={styles.textLink} href={reviewerGuideUrl}>Reviewer setup guide <ArrowUpRight size={15} aria-hidden="true" /></a>
+          </div>
+          <button type="button" className={styles.run} onClick={start}
+            disabled={!available || starting || run?.state === "running"}>
+            <Play size={16} aria-hidden="true" /> Run offline replay
+          </button>
+        </div>
+
+        <div className={styles.status}>
+          <span role="status">
+            {notice || (run?.state === "failed" && run.error ? failureMessages[run.error]
+              : run?.state === "passed" ? "Replay verified"
+              : run?.state === "running" ? "Replay running"
+              : available ? "Ready to run"
+              : status ? "Start the local reviewer runner to enable replay." : "Checking local runner...")}
+          </span>
+          {run && <span>{run.elapsedSeconds}s elapsed</span>}
+        </div>
+      </section>
 
       {run?.result && (
         <dl className={styles.results} aria-label="Verified replay result">
-          <div><dt>nDCG@10</dt><dd>{ndcg(run.result.score.ndcg10)}</dd></div>
+          <div><dt>nDCG@10</dt><dd>{formatNdcg10(run.result.score.ndcg10)}</dd></div>
           <div><dt>Hit@1 / 5 / 10</dt><dd>{run.result.score.hits.join(" / ")}</dd></div>
           <div><dt>Exact request hashes</dt><dd>{run.result.matchedHashes.toLocaleString("en-US")}</dd></div>
           <div><dt>New JEV calls</dt><dd>{run.result.providerCalls}</dd></div>
         </dl>
       )}
 
-      <section aria-labelledby="stages-heading">
+      {available && <section aria-labelledby="stages-heading">
         <h2 id="stages-heading" className={styles.sectionTitle}>Replay stages</h2>
         <ol className={styles.stages}>
           {stages.map(({ id, label, detail, total, unit }, i) => {
@@ -156,7 +183,7 @@ export default function BenchmarksPage() {
                   <h3>{label}</h3>
                   <p>{detail}</p>
                   {score && <p className={styles.stageScore}>
-                    <strong>{ndcg(score.ndcg10)}</strong> nDCG@10 · Hits {score.hits.join(" / ")}
+                    <strong>{formatNdcg10(score.ndcg10)}</strong> nDCG@10 · Hits {score.hits.join(" / ")}
                   </p>}
                   {id === "controls" && run?.result && <p className={styles.stageScore}>Both controls rejected as expected.</p>}
                 </div>
@@ -173,16 +200,15 @@ export default function BenchmarksPage() {
             );
           })}
         </ol>
-      </section>
+      </section>}
 
-      <footer className={styles.footer}>
+      {available && <footer className={styles.footer}>
         <section aria-labelledby="connect-heading">
           <h2 id="connect-heading">Agent access</h2>
-          <p>MCP {available ? <code>{origin}/mcp/benchmarks</code> : "available on the local reviewer runner"}</p>
-          <p>WebMCP {available && webMcp ? "connected" : "requires a supported local browser"}</p>
+          <p>MCP <code>{origin}/mcp/benchmarks</code></p>
+          <p>WebMCP {webMcp ? "connected" : "requires a supported local browser"}</p>
         </section>
-        <p>SciFact test queries were inspected during development. This replay is neither an independent holdout nor a leaderboard submission. Stage scores use the pinned public relevance labels.</p>
-      </footer>
+      </footer>}
     </main>
   );
 }

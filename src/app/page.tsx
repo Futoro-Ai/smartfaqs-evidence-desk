@@ -21,6 +21,7 @@ import Link from "next/link";
 import { FormEvent, useEffect, useMemo, useState } from "react";
 
 import { evidenceChunks, knowledgeSources } from "@/data/evidenceCatalog";
+import { formatNdcg10, sciFactReference } from "@/lib/benchmarks/reference";
 import {
   exportEvidencePacket,
   readEvidenceChunk,
@@ -349,11 +350,26 @@ export default function Home() {
           <div><p className={styles.eyebrow}>SmartFAQs</p><h1>Evidence Desk</h1></div>
         </div>
         <div className={styles.topbarStatus}>
-          <Link href="/benchmarks" className={styles.benchmarkLink}><FlaskConical size={16} aria-hidden="true" /> Benchmarks</Link>
           <div className={styles.agentStatus}><Bot size={16} aria-hidden="true" /><span>{webMcpStatus}</span></div>
           <div className={styles.boundary}><ShieldCheck size={16} aria-hidden="true" /><span>Synthetic public demo data</span></div>
         </div>
       </header>
+
+      <section className={styles.benchmarkBand} aria-labelledby="featured-benchmark">
+        <div>
+          <p className={styles.benchmarkKicker}><FlaskConical size={15} aria-hidden="true" /> Verified offline replay</p>
+          <h2 id="featured-benchmark">SciFact benchmark</h2>
+          <p>Frozen JEV 1.13 judgments. Zero new provider calls.</p>
+        </div>
+        <dl className={styles.benchmarkMetrics}>
+          <div><dt>nDCG@10</dt><dd>{formatNdcg10(sciFactReference.score.ndcg10)}</dd></div>
+          <div><dt>Test queries</dt><dd>{sciFactReference.queries}</dd></div>
+          <div><dt>Exact hash matches</dt><dd>{sciFactReference.matchedHashes.toLocaleString("en-US")}</dd></div>
+        </dl>
+        <Link href="/benchmarks" className={styles.benchmarkLink}>
+          View Benchmarks <ChevronRight size={16} aria-hidden="true" />
+        </Link>
+      </section>
 
       <p className={styles.liveNotice} role="status" aria-live="polite">{notice}</p>
 
