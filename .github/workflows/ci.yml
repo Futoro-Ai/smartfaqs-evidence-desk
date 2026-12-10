@@ -22,5 +22,6 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run build
-      - run: npx playwright install --with-deps chromium
+      # The hosted image provides browser OS libraries; CI uses the pinned headless shell.
+      - run: npx playwright install --only-shell chromium
       - run: npm run test:e2e
