@@ -30,8 +30,14 @@ test("ordinary deployments show the page without enabling a runner or benchmark 
   await expect(reviewer.getByRole("link", { name: "MTEB result (SciFact.json)", exact: true })).toBeVisible();
   await expect(reviewer.getByRole("link", { name: "Pinned SearchProtocol source", exact: true })).toHaveAttribute("href", /\/blob\/[a-f0-9]{40}\//);
   await expect(page.getByRole("table", { name: "Fresh run: ranking stage results" })).toContainText("83.77");
-  await expect(page.locator('dl[aria-label="Fresh full-retrieval result"]')).toContainText("221 / 270 / 287");
-  await expect(page.locator('dl[aria-label="Historical offline replay result"]')).toContainText("83.42");
+  const fresh = page.locator('dl[aria-label="Fresh full-retrieval result"]');
+  await expect(fresh.getByText("83.77", { exact: true })).toBeVisible();
+  await expect(fresh).toContainText("221 / 270 / 287");
+  const coverage = fresh.getByText("Candidate coverage (Hit@100)", { exact: true }).locator("..");
+  await expect(coverage.getByText("294/300 (98.0%)", { exact: true })).toBeVisible();
+  const historical = page.locator('dl[aria-label="Historical offline replay result"]');
+  await expect(historical).toContainText("83.42");
+  await expect(historical).not.toContainText("Hit@100");
   const disclosure = page.getByRole("region", { name: "SciFact retrieval benchmark" }).locator("#benchmark-disclosure");
   await expect(disclosure).toContainText("removed before this fresh run");
   await expect(disclosure.getByRole("link", { name: "Read the historical replay disclosure" })).toHaveAttribute("href",
