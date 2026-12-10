@@ -14,6 +14,23 @@ export const sciFactReference = {
   ],
 } as const;
 
+// Public aggregates from the fresh uniform-batching run and its offline rescore.
+const uniformTournament = { label: "Top-ten tournament", ndcg10: 0.83768, hits: [221, 270, 287] } as const;
+
+export const sciFactFresh = {
+  queries: 300,
+  requests: 5882,
+  elapsed: "21 min 32 sec",
+  meteredUsd: 2.20,
+  score: uniformTournament,
+  stages: [
+    { label: "Hybrid retrieval", ndcg10: 0.70417, hits: [176, 238, 252] },
+    { label: "Full-text relevance", ndcg10: 0.81654, hits: [212, 265, 285] },
+    { label: "Source-grade selection", ndcg10: 0.82251, hits: [214, 265, 287] },
+    uniformTournament,
+  ],
+} as const;
+
 export const repositoryUrl = "https://github.com/Futoro-Ai/smartfaqs-evidence-desk";
 const reviewerRevision = "95d75909227e601f708e569ef3c65f175ece3b05";
 const reviewerSourceUrl = repositoryUrl + "/blob/" + reviewerRevision;

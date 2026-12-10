@@ -110,12 +110,14 @@ credential access. See [MCP Endpoint Guide](docs/MCP.md) for examples.
 ## SciFact Results and Local Replay
 
 The [benchmark homepage](https://smarfaqs-ai-mteb-rehearsal.vercel.app/)
-shows the verified SciFact reference result and the breakdown by ranking
-stage. The evidence review demo is separate; its **Benchmarks** link opens
-the same benchmark view. The replay reproduced **83.42
-nDCG@10** on **300 queries**, matching all **5,940** recorded request hashes.
-This verifies an offline replay, not a fresh JEV run or an MTEB leaderboard
-result. The public SciFact test set was inspected during development.
+shows the **83.77 nDCG@10** fresh full-retrieval result on all **300 SciFact
+queries**, with one pairwise rule for every query. It has not been submitted
+to MTEB. The public test set was inspected during development.
+
+The separate **83.42** historical replay verifies **5,940** recorded request
+hashes and is the result reproduced by the offline replay button and its
+existing reviewer package. The evidence review demo's **Benchmarks** link
+opens the same benchmark view.
 
 On macOS or Linux, follow the [reviewer quickstart](docs/BENCHMARKS.md#set-up-the-local-reviewer)
 from an installed checkout. Setup prepares the pinned dataset, model, Python

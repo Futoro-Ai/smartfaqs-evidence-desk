@@ -4,7 +4,7 @@ import { ArrowDown, ArrowUpRight, Check, CircleAlert, Clock, Download, FlaskConi
 import { useEffect, useState } from "react";
 
 import { benchmarkTools, stages, startInput, statusInput, type ReplayStatus } from "@/lib/benchmarks/contracts";
-import { benchmarkDisclosureUrl, formatNdcg10, repositoryUrl, reviewerGuideUrl, reviewerPackage, sciFactReference } from "@/lib/benchmarks/reference";
+import { benchmarkDisclosureUrl, formatNdcg10, repositoryUrl, reviewerGuideUrl, reviewerPackage, sciFactFresh, sciFactReference } from "@/lib/benchmarks/reference";
 import { isWebMcpAvailable, type WebMcpModelContext } from "@/lib/webmcp/adapter";
 import styles from "./page.module.css";
 import SciFactSearch from "./scifact-search";
@@ -115,21 +115,21 @@ export default function BenchmarksPage() {
           <div>
             <p className={styles.eyebrow}>MTEB REHEARSAL</p>
             <h1 id="benchmark-heading">SciFact retrieval benchmark</h1>
-            <p>How well does Evidence Desk rank scientific abstracts that support or refute a claim? The result below comes from a verified offline replay of the recorded JEV 1.13 run.</p>
+            <p>Fresh full-retrieval result. Evidence Desk rebuilt candidates from the SciFact corpus for every query and ranked them with fresh JEV 1.13 judgments. Not submitted to MTEB.</p>
           </div>
           <a className={styles.textLink} href="#local-runner">Run the benchmark locally <ArrowDown size={15} aria-hidden="true" /></a>
         </div>
-        <dl className={styles.results} aria-label="Reference replay result">
-          <div><dt>nDCG@10</dt><dd>{formatNdcg10(sciFactReference.score.ndcg10)}</dd></div>
-          <div><dt>Hit@1 / 5 / 10</dt><dd>{sciFactReference.score.hits.join(" / ")}</dd></div>
-          <div><dt>Test queries</dt><dd>{sciFactReference.queries}</dd></div>
-          <div><dt>Exact hash matches</dt><dd>{sciFactReference.matchedHashes.toLocaleString("en-US")}</dd></div>
+        <dl className={styles.results} aria-label="Fresh full-retrieval result">
+          <div><dt>nDCG@10</dt><dd>{formatNdcg10(sciFactFresh.score.ndcg10)}</dd></div>
+          <div><dt>Hit@1 / 5 / 10</dt><dd>{sciFactFresh.score.hits.join(" / ")}</dd></div>
+          <div><dt>Test queries</dt><dd>{sciFactFresh.queries}</dd></div>
+          <div><dt>Fresh JEV requests</dt><dd>{sciFactFresh.requests.toLocaleString("en-US")}</dd></div>
         </dl>
         <table className={styles.stageTable}>
-          <caption>Ranking stage results</caption>
+          <caption>Fresh run: ranking stage results</caption>
           <thead><tr><th scope="col">Stage</th><th scope="col">nDCG@10</th><th scope="col">Hit@1 / 5 / 10</th></tr></thead>
           <tbody>
-            {sciFactReference.stages.map(({ label, ndcg10, hits }) => (
+            {sciFactFresh.stages.map(({ label, ndcg10, hits }) => (
               <tr key={label}>
                 <th scope="row">{label}</th>
                 <td><meter className={styles.scoreBar} min={0} max={1} value={ndcg10} aria-hidden="true" />{formatNdcg10(ndcg10)}</td>
@@ -139,12 +139,20 @@ export default function BenchmarksPage() {
           </tbody>
         </table>
         <p className={styles.note}>nDCG@10 rewards placing relevant abstracts higher in the first ten results, on a 0-100 scale. Hit counts show how many of the 300 queries had at least one judged-relevant abstract in the first 1, 5, or 10 results.</p>
+        <p className={styles.note}>The fresh run took {sciFactFresh.elapsed} and cost ${sciFactFresh.meteredUsd.toFixed(2)} in metered JEV usage, with no retries or fallbacks. A local MTEB rescore reproduced the result without new provider calls.</p>
         <p id="benchmark-disclosure" className={styles.note}>
-          <strong>Prior test-set inspection.</strong> We reviewed the public SciFact test queries, relevance labels, and ranking errors while developing the recipe. JEV did not receive the labels during the scored run. This was not an untouched or zero-shot evaluation, and 83.42 is not an accepted leaderboard entry.{" "}
-          <a href={benchmarkDisclosureUrl}>Read the full disclosure</a>.{" "}
+          <strong>Prior test-set inspection.</strong> We reviewed public queries, relevance labels, and ranking errors during development. In one pilot, we selected 20 queries by observed gold ranks. Its special request batching was inadvertently retained in an earlier run and removed before this fresh run. Every query now compares only pairs from its final ten, in both directions. The ranker received no gold labels. This was not an untouched or zero-shot evaluation.{" "}
+          <a href={benchmarkDisclosureUrl}>Read the historical replay disclosure</a>.{" "}
           <a href="https://github.com/embeddings-benchmark/mteb/discussions/6150#discussioncomment-20243087">MTEB maintainer discussion</a>.
         </p>
-        <p className={styles.note}>The hosted site is a showcase. Both runs happen on a local install. The reference replay made no new JEV calls.</p>
+        <h2 className={styles.sectionTitle}>Historical offline replay</h2>
+        <dl className={styles.results} aria-label="Historical offline replay result">
+          <div><dt>nDCG@10</dt><dd>{formatNdcg10(sciFactReference.score.ndcg10)}</dd></div>
+          <div><dt>Hit@1 / 5 / 10</dt><dd>{sciFactReference.score.hits.join(" / ")}</dd></div>
+          <div><dt>Exact hash matches</dt><dd>{sciFactReference.matchedHashes.toLocaleString("en-US")}</dd></div>
+          <div><dt>New JEV requests</dt><dd>{sciFactReference.providerCalls}</dd></div>
+        </dl>
+        <p className={styles.note}>The hosted site is a showcase. The offline replay button and reviewer downloads below are for this historical result, not the fresh run.</p>
       </section>
 
       <SciFactSearch />
@@ -153,7 +161,7 @@ export default function BenchmarksPage() {
         <div className={styles.summary}>
           <div>
             <h2 id="reviewer-heading">Reviewer package</h2>
-            <p>Optional download for inspecting or rescoring the original locked rankings. Local setup already fetches the receipts needed for offline replay.</p>
+            <p>Inspect or rescore the historical 83.42 rankings. Local setup already fetches the receipts needed for that offline replay.</p>
           </div>
           <a className={styles.run} href={reviewerPackage.archive}>
             <Download size={16} aria-hidden="true" /> Download reviewer package
@@ -171,7 +179,7 @@ export default function BenchmarksPage() {
         <div className={styles.summary}>
           <div>
             <h2 id="runner-heading">Run the offline benchmark</h2>
-            <p>Run the same recipe on your machine. No JEV key is needed.</p>
+            <p>Reproduce the historical 83.42 result on your machine. No JEV key is needed.</p>
           </div>
           <button type="button" className={styles.run} onClick={start}
             disabled={!available || starting || run?.state === "running"}>
