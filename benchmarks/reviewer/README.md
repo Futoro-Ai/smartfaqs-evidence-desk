@@ -60,7 +60,9 @@ files, and interpreter paths in the generated reviewer configuration.
 
 The proposed MTEB registry loader imports
 `evidence_desk_scifact.load_evidence_desk` from the installed package.
+The registry and the local live runner use `LuigiFischer.me/EvidenceDesk`
+with revision `jev113-uniform-v2`. The mock run keeps a separate model name.
 Declare `training_datasets={"SciFact"}` to disclose test-set use in
 development, per the maintainer's guidance. This does not mean JEV was
-trained on SciFact. This build is local: the package has not been published
-or registered upstream and no leaderboard result has been submitted.
+trained on SciFact. Installing the package does not register the model
+with MTEB or submit a leaderboard result.

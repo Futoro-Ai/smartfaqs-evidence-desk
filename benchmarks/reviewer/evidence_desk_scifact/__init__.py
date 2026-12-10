@@ -9,11 +9,12 @@ from pathlib import Path
 import sys
 from tempfile import mkdtemp
 
-NAME = "EvidenceDesk/scifact-search-live"
-MOCK_NAME = "EvidenceDesk/scifact-search-mock"
-REVISION = "jev113-uniform-v2"
-TASK = "SciFact"
 HERE = Path(__file__).resolve().parent
+_MANIFEST = json.loads((HERE / "runtime-lock.json").read_bytes())
+NAME = _MANIFEST["mteb_model_name"]
+MOCK_NAME = "EvidenceDesk/scifact-search-mock"
+REVISION = _MANIFEST["recipe_revision"]
+TASK = "SciFact"
 RUNTIME = HERE / "runtime"
 BENCH = RUNTIME / "benchmarks/mteb_rehearsal"
 RESULTS = ("SciFact.json", "model_meta.json", "run_settings.jsonl")
@@ -21,8 +22,7 @@ RESULTS = ("SciFact.json", "model_meta.json", "run_settings.jsonl")
 
 @lru_cache(maxsize=1)
 def runtime_modules():
-    manifest = json.loads((HERE / "runtime-lock.json").read_bytes())
-    for name, expected in manifest["files"].items():
+    for name, expected in _MANIFEST["files"].items():
         path = RUNTIME / name
         if path.resolve() != path or hashlib.sha256(path.read_bytes()).hexdigest() != expected:
             raise ValueError(f"Installed benchmark runtime checksum mismatch: {name}")

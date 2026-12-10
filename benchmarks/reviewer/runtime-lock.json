@@ -1,5 +1,6 @@
 {
   "recipe_revision": "jev113-uniform-v2",
+  "mteb_model_name": "LuigiFischer.me/EvidenceDesk",
   "evaluated_source": "7083d7cd2c71a22d855e87e4a7ef2e90e71aa3c6",
   "evaluator_change": "Allow MTEB's native result cache; no retrieval or ranking inputs changed.",
   "files": {
