@@ -54,7 +54,7 @@ function saveResult(execution: object, result: object, withArtifacts = true) {
   writeFileSync(join(work, "search-1/ranked/execution.json"), JSON.stringify(execution));
   writeFileSync(join(work, "fresh-summary.json"), JSON.stringify(result));
   if (withArtifacts) {
-    const native = join(work, "mteb-cache/results/EvidenceDesk__scifact-search-live/jev113-uniform-v2");
+    const native = join(work, "mteb-cache/results/LuigiFischer.me__EvidenceDesk/jev113-uniform-v2");
     mkdirSync(native, { recursive: true });
     for (const name of ["SciFact.json", "model_meta.json", "run_settings.jsonl"]) {
       writeFileSync(join(native, name), '{"fixture":true}\n');

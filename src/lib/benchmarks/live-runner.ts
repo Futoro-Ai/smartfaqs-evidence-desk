@@ -5,6 +5,7 @@ import { z } from "zod";
 
 import { readLiveKeyFile } from "../../../benchmarks/mteb_rehearsal/scifact_live_key.mjs";
 import limits from "../../../benchmarks/mteb_rehearsal/scifact-live-limits.json";
+import recipe from "../../../benchmarks/reviewer/runtime-lock.json";
 import { scoreSchema, stageScoreSchema } from "./contracts";
 import { livePlan, liveStages, mtebArtifactNames, type LiveProgress, type LiveRun, type LiveStatus, type LiveUsage, type MtebArtifactName } from "./live-contracts";
 import { launchReviewer, readSmallFile, type ReviewerConfig } from "./runner";
@@ -129,7 +130,8 @@ export function cancelLiveBenchmark(runId: string) {
 }
 
 function artifactPath(work: string, name: MtebArtifactName) {
-  return join(work, "mteb-cache/results/EvidenceDesk__scifact-search-live/jev113-uniform-v2", name);
+  return join(work, "mteb-cache", "results", recipe.mteb_model_name.replace("/", "__"),
+    recipe.recipe_revision, name);
 }
 
 function readArtifact(work: string, name: MtebArtifactName) {

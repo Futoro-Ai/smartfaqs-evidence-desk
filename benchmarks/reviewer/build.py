@@ -56,6 +56,7 @@ def build(output):
         runtime = package / "runtime"
         package.mkdir()
         shutil.copyfile(HERE / "pyproject.toml", stage / "pyproject.toml")
+        shutil.copyfile(HERE / "README.md", stage / "README.md")
         shutil.copyfile(REPO / "LICENSE", stage / "LICENSE")
         (stage / "NOTICE").write_text(
             "Evidence Desk includes the Zod JavaScript runtime (MIT); its license "
