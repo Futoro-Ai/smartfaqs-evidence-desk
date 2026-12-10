@@ -1,12 +1,12 @@
 import { randomUUID } from "node:crypto";
-import { accessSync, constants, statSync, writeFileSync } from "node:fs";
+import { accessSync, constants, realpathSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
 
 import { readLiveKeyFile } from "../../../benchmarks/mteb_rehearsal/scifact_live_key.mjs";
 import limits from "../../../benchmarks/mteb_rehearsal/scifact-live-limits.json";
 import { scoreSchema, stageScoreSchema } from "./contracts";
-import { livePlan, liveStages, type LiveProgress, type LiveRun, type LiveStatus, type LiveUsage } from "./live-contracts";
+import { livePlan, liveStages, mtebArtifactNames, type LiveProgress, type LiveRun, type LiveStatus, type LiveUsage, type MtebArtifactName } from "./live-contracts";
 import { launchReviewer, readSmallFile, type ReviewerConfig } from "./runner";
 
 const approvalLifetimeMs = 5 * 60_000;
@@ -128,6 +128,28 @@ export function cancelLiveBenchmark(runId: string) {
   }
 }
 
+function artifactPath(work: string, name: MtebArtifactName) {
+  return join(work, "mteb-cache/results/EvidenceDesk__scifact-search-live/jev113-uniform-v2", name);
+}
+
+function readArtifact(work: string, name: MtebArtifactName) {
+  const path = artifactPath(work, name);
+  if (realpathSync(path) !== path) throw new Error("invalid_local_artifact");
+  const data = readSmallFile(path, 1024 * 1024);
+  if (!data.trim()) throw new Error("invalid_local_artifact");
+  return data;
+}
+
+export function liveBenchmarkArtifact(config: ReviewerConfig, runId: string, name: MtebArtifactName) {
+  const job = session.job;
+  if (job?.run.state !== "completed" || job.run.id !== runId || job.dir !== join(config.output, runId)) return;
+  try {
+    return readArtifact(join(job.dir, "live"), name);
+  } catch {
+    return;
+  }
+}
+
 function collectResult(job: Job, work: string, code: number | null) {
   refreshProgress(job);
   job.run.state = job.stopReason === "cancelled" ? "cancelled" : "failed";
@@ -149,6 +171,7 @@ function collectResult(job: Job, work: string, code: number | null) {
     if (result.ranking_sha256 !== receipt.ranking_sha256 || result.provider_calls !== receipt.requests ||
         result.score.ndcg10 !== result.stage_scores.pairwise.ndcg10 ||
         result.score.hits.some((value, i) => value !== result.stage_scores.pairwise.hits[i])) return;
+    for (const name of mtebArtifactNames) readArtifact(work, name);
     job.run.result = { score: result.score, stageScores: result.stage_scores, rankingSha256: result.ranking_sha256 };
     job.run.state = "completed";
     delete job.run.error;

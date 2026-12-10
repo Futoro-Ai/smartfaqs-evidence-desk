@@ -117,7 +117,7 @@ export default function BenchmarksPage() {
             <h1 id="benchmark-heading">SciFact retrieval benchmark</h1>
             <p>Fresh full-retrieval result. Evidence Desk rebuilt candidates from the SciFact corpus for every query and ranked them with fresh JEV 1.13 judgments. Not submitted to MTEB.</p>
           </div>
-          <a className={styles.textLink} href="#local-runner">Run the benchmark locally <ArrowDown size={15} aria-hidden="true" /></a>
+          <a className={styles.textLink} href="#live-runner">Run the official benchmark locally <ArrowDown size={15} aria-hidden="true" /></a>
         </div>
         <dl className={styles.results} aria-label="Fresh full-retrieval result">
           <div><dt>nDCG@10</dt><dd>{formatNdcg10(sciFactFresh.score.ndcg10)}</dd></div>
@@ -157,6 +157,8 @@ export default function BenchmarksPage() {
         </dl>
         <p className={styles.note}>The hosted site is a showcase. The offline replay button and reviewer downloads below are for this historical result, not the fresh run.</p>
       </section>
+
+      <LiveBenchmark />
 
       <SciFactSearch />
 
@@ -219,8 +221,6 @@ export default function BenchmarksPage() {
           <div><dt>New JEV calls</dt><dd>{run.result.providerCalls}</dd></div>
         </dl>
       )}
-
-      <LiveBenchmark />
 
       <section aria-labelledby="stages-heading">
         <h2 id="stages-heading" className={styles.sectionTitle}>Benchmark pipeline</h2>

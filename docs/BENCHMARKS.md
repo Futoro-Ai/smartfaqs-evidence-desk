@@ -98,7 +98,9 @@ npm run benchmark:setup
 Setup installs the pinned Python dependencies in two local environments,
 downloads and verifies the public SciFact dataset, BGE model weights, and
 receipts from the [reviewer release](https://github.com/Futoro-Ai/smartfaqs-evidence-desk/releases/tag/scifact-review-v1),
-and builds the app. It creates `.env.local` from the repo template with
+installs the benchmark-only package, and builds the app. For the official
+SciFact run only, use `npm run benchmark:setup -- --official-only` to skip
+the historical receipts. It creates `.env.local` from the repo template with
 owner-only permissions. It also generates the runner configuration and an
 output directory. Setup does not contact TypeSafe or run a benchmark.
 
@@ -160,16 +162,17 @@ or authorize a leaderboard submission.
 
 ## Run the full live benchmark locally
 
-This option rebuilds all 300 candidate pools from the pinned BEIR SciFact
+The **Run the official SciFact benchmark** control rebuilds all 300 candidate pools from the pinned BEIR SciFact
 corpus, requests fresh JEV 1.13 judgments in all three ranking stages,
-then scores the locked rankings with the same MTEB evaluator. It does not
-read the saved pools or JEV judgments. Its result can differ from 83.42.
+then scores the locked rankings with the native MTEB evaluator and its
+result cache enabled. It does not read saved pools or JEV judgments. Its
+result can differ from the recorded 83.77.
 
 1. Complete the [local reviewer setup](#set-up-the-local-reviewer) and set
    your key in `.env.local`. The app enables paid runs when that private
    file contains a key; no other switch or configuration edit is needed.
 2. Open [local Benchmarks](http://127.0.0.1:3113/benchmarks#live-runner).
-   Choose **Run full live benchmark** to review the plan without sending
+   Choose **Run the official SciFact benchmark** to review the plan without sending
    any provider requests. Confirm the disclosure and choose **Approve
    and start**. Each approval expires after five minutes, is single-use,
    and applies only to the local setup and key file you reviewed.
@@ -180,15 +183,19 @@ read the saved pools or JEV judgments. Its result can differ from 83.42.
    and no retries. The cap is not a billing guarantee. **Stop live run** stops new
    dispatches and allows in-flight requests to settle; it cannot undo charges.
 4. Read the fresh nDCG@10, hit counts, and metered usage separately from
-   the offline replay. The latest run is visible in the browser; the
-   native evaluator result, ranking lock, and sanitized usage receipts
-   remain under `<output>/<run-id>/live/`. An incomplete run does not
-   produce a verified score in the app. No result is submitted.
+   the offline replay. After verification, download `SciFact.json`,
+   `model_meta.json`, and `run_settings.jsonl` from the page. These are the
+   original MTEB cache files. Rankings and usage receipts remain local
+   under `<output>/<run-id>/live/`. Incomplete runs cannot serve a result.
+   Nothing is submitted from the page.
 
 Connected MCP and WebMCP reviewers can call
 `get_scifact_live_benchmark` with `{}` to read the local plan, progress
 and result. There is no paid start, approval, or cancel tool. Visitors
 on Vercel can inspect the plan only.
+
+The [benchmark-only package](../benchmarks/reviewer/README.md) can run
+the same evaluator without the Next.js app or the Northstar demo.
 
 ### Use an existing custom setup
 
@@ -197,7 +204,8 @@ argument still works for reviewers who already have pinned local inputs.
 The file takes absolute paths for `dataset`, `model`, `mtebPython`,
 `bgePython`, and an existing private `output` directory outside the
 checkout. Set `receipts` for replay and `liveKeyFile` to the private
-`.env.local` path for paid runs. Neither field accepts a key value.
+`.env.local` path for paid runs. Neither field accepts a key value. Install
+the benchmark-only package in the environment selected by `mtebPython`.
 The [reviewer package guide](../benchmarks/mteb_rehearsal/README.md#reproduce-8342-from-the-corpus-without-jev)
 documents manual preparation and the pinned inputs.
 

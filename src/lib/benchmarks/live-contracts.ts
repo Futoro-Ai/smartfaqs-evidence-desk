@@ -1,6 +1,7 @@
 import { z } from "zod";
 import limits from "../../../benchmarks/mteb_rehearsal/scifact-live-limits.json";
 import { type StageId, scoreSchema, stageScoreSchema } from "./contracts";
+import { sciFactFresh } from "./reference";
 
 const estimatedInputTokens = 55_000_000;
 export const livePlan = {
@@ -13,7 +14,7 @@ export const livePlan = {
   estimatedCostUsd: (estimatedInputTokens / 1e6) * limits.referenceInputPricePerMillionUsd,
   maxRequestsPerSecond: limits.maxRequestsPerSecond,
   retries: limits.retries,
-  referenceRequests: 5940,
+  referenceRequests: sciFactFresh.requests,
 } as const;
 
 type LiveStage = Exclude<StageId, "controls">;
@@ -55,6 +56,9 @@ export const liveAction = z.discriminatedUnion("action", [
   z.strictObject({ action: z.literal("start"), approvalId: z.uuid(), approved: z.literal(true) }),
   z.strictObject({ action: z.literal("cancel"), runId: z.uuid() }),
 ]);
+export const mtebArtifactNames = ["SciFact.json", "model_meta.json", "run_settings.jsonl"] as const;
+export type MtebArtifactName = (typeof mtebArtifactNames)[number];
+export const liveArtifactInput = z.strictObject({ runId: z.uuid(), artifact: z.enum(mtebArtifactNames) });
 export const liveStatusTool = {
   name: "get_scifact_live_benchmark",
   title: "Read full SciFact benchmark status",

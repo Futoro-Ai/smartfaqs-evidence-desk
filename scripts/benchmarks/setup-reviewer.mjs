@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
   closeSync, constants, existsSync, fchmodSync, fstatSync, lstatSync, mkdirSync,
-  mkdtempSync, openSync, readFileSync, renameSync, rmSync, writeFileSync,
+  mkdtempSync, openSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync,
 } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
@@ -104,9 +104,26 @@ function preparePython(work, bench, name, version, requirements) {
   return python;
 }
 
+function installReviewerPackage(work, python) {
+  const wheels = mkdtempSync(join(work, ".wheel-"));
+  try {
+    run(python, ["-B", join(root, "benchmarks/reviewer/build.py"), wheels]);
+    const files = readdirSync(wheels).filter((file) => file.endsWith(".whl"));
+    if (files.length !== 1 || !/^smartfaqs_evidence_desk_scifact-.+\.whl$/.test(files[0])) {
+      throw new Error("Expected exactly one local Evidence Desk wheel.");
+    }
+    run("uv", ["pip", "install", "--python", python, "--reinstall", "--no-deps", join(wheels, files[0])]);
+  } finally {
+    rmSync(wheels, { recursive: true, force: true });
+  }
+}
+
 async function setup(args) {
   const searchOnly = args.length === 1 && args[0] === "--search-only";
-  if (args.length && !searchOnly) throw new Error("Usage: npm run benchmark:setup -- [--search-only]");
+  const officialOnly = args.length === 1 && args[0] === "--official-only";
+  if (args.length && !searchOnly && !officialOnly) {
+    throw new Error("Usage: npm run benchmark:setup -- [--search-only | --official-only]");
+  }
   if (process.env.VERCEL || process.env.VERCEL_ENV || !process.getuid) {
     throw new Error("Benchmark setup is local-only and requires macOS or Linux.");
   }
@@ -122,11 +139,14 @@ async function setup(args) {
     const model = join(work, "bge-model");
     const receipts = join(work, "receipts");
     mkdirSync(work, { recursive: true, mode: 0o700 });
-    console.log("Preparing the pinned replay receipts.");
-    await prepareReceipts(receipts);
+    if (!officialOnly) {
+      console.log("Preparing the pinned replay receipts.");
+      await prepareReceipts(receipts);
+    }
     console.log("Preparing the Python environments. The first install may take a few minutes.");
     const bgePython = preparePython(work, bench, "bge", "3.11", "semantic-requirements.lock.txt");
     const mtebPython = preparePython(work, bench, "mteb", "3.12", "requirements.txt");
+    installReviewerPackage(work, mtebPython);
     const modelManifest = join(bench, "semantic-model.v1.json");
     const pins = JSON.parse(readFileSync(modelManifest, "utf8")).fileSha256;
     console.log("Verifying or downloading the pinned BGE model.");
@@ -146,7 +166,8 @@ async function setup(args) {
       throw new Error("Benchmark run directory must be private and owned by the current user: " + output);
     }
     const dataset = join(root, ".local/benchmarks/beir-scifact/data");
-    const config = { dataset, model, mtebPython, bgePython, output, receipts, liveKeyFile };
+    const config = { dataset, model, mtebPython, bgePython, output, liveKeyFile,
+      ...(!officialOnly ? { receipts } : {}) };
     const temporary = mkdtempSync(join(work, ".config-"));
     try {
       const path = join(temporary, "reviewer.json");
