@@ -78,6 +78,40 @@ test-set inspection and the historical 20-query batching exception.
 
 ### Verify the MTEB SearchProtocol adapter
 
+#### Fresh 83.77 retrieval run
+
+The uniform recipe, `jev113-uniform-v2`, rebuilt candidate pools for all
+300 SciFact test queries and scored **0.83768 nDCG@10** with **221 / 270 / 287**
+Hit@1/5/10. This is a local native MTEB result, not a submitted or accepted
+leaderboard entry. The separate historical replay still verifies **83.42**
+and uses the existing reviewer downloads.
+
+For the named loader, follow the [local reviewer setup](../../docs/BENCHMARKS.md#set-up-the-local-reviewer).
+Then run the keyless mock from the repository root:
+
+```sh
+.local/benchmarks/reviewer/mteb/bin/python -B benchmarks/mteb_rehearsal/scifact_mteb_loader.py \
+  .local/benchmarks/reviewer/reviewer.json --mock-jev
+```
+
+The mock rebuilds retrieval from the corpus and exercises all ranking
+stages without any provider calls. It checks the adapter, not JEV quality.
+For a fresh paid run, add your own TypeSafe key to the private
+`.env.local`, and use the same command with `--live --approve-cap-usd 5.00`
+in place of `--mock-jev`. The live runner only accepts the pinned public
+dataset, dispatches at most seven requests per second, and does not retry.
+The measured run cost about $2.20 and took 21 minutes 32 seconds.
+
+**Prior test-set inspection.** Development used public claims, official
+relevance labels and observed errors to choose prompts and ranking rules.
+An earlier run inadvertently retained a batching exception from a 20-query
+pilot selected using prior gold ranks. The uniform run removed that
+exception: every query uses only the 45 pairs in its final ten, in both
+orders. The ranker did not receive relevance labels; MTEB used the
+unchanged labels for scoring. This was not an untouched or zero-shot test.
+
+#### Historical 83.42 replay
+
 With the same dependencies, model weights, dataset and receipts prepared
 above, run the adapter through the pinned MTEB evaluator:
 
