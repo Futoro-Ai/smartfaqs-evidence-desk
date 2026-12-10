@@ -122,7 +122,10 @@ export default function BenchmarksPage() {
         <dl className={styles.results} aria-label="Fresh full-retrieval result">
           <div><dt>nDCG@10</dt><dd>{formatNdcg10(sciFactFresh.score.ndcg10)}</dd></div>
           <div><dt>Hit@1 / 5 / 10</dt><dd>{sciFactFresh.score.hits.join(" / ")}</dd></div>
-          <div><dt>Test queries</dt><dd>{sciFactFresh.queries}</dd></div>
+          <div>
+            <dt>Candidate coverage (Hit@100)</dt>
+            <dd>{sciFactFresh.hit100}/{sciFactFresh.queries} ({(100 * sciFactFresh.hit100 / sciFactFresh.queries).toFixed(1)}%)</dd>
+          </div>
           <div><dt>Fresh JEV requests</dt><dd>{sciFactFresh.requests.toLocaleString("en-US")}</dd></div>
         </dl>
         <table className={styles.stageTable}>
@@ -138,7 +141,7 @@ export default function BenchmarksPage() {
             ))}
           </tbody>
         </table>
-        <p className={styles.note}>nDCG@10 rewards placing relevant abstracts higher in the first ten results, on a 0-100 scale. Hit counts show how many of the 300 queries had at least one judged-relevant abstract in the first 1, 5, or 10 results.</p>
+        <p className={styles.note}>nDCG@10 rewards placing relevant abstracts higher in the first ten results, on a 0-100 scale. Hit counts show how many of the 300 queries had at least one judged-relevant abstract at each cutoff. Hit@100 measures coverage across the full candidate pool.</p>
         <p className={styles.note}>The fresh run took {sciFactFresh.elapsed} and cost ${sciFactFresh.meteredUsd.toFixed(2)} in metered JEV usage, with no retries or fallbacks. A local MTEB rescore reproduced the result without new provider calls.</p>
         <p id="benchmark-disclosure" className={styles.note}>
           <strong>Prior test-set inspection.</strong> We reviewed public queries, relevance labels, and ranking errors during development. In one pilot, we selected 20 queries by observed gold ranks. Its special request batching was inadvertently retained in an earlier run and removed before this fresh run. Every query now compares only pairs from its final ten, in both directions. The ranker received no gold labels. This was not an untouched or zero-shot evaluation.{" "}

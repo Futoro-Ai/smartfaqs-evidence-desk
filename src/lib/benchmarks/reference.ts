@@ -19,6 +19,7 @@ const uniformTournament = { label: "Top-ten tournament", ndcg10: 0.83768, hits: 
 
 export const sciFactFresh = {
   queries: 300,
+  hit100: 294,
   requests: 5882,
   elapsed: "21 min 32 sec",
   meteredUsd: 2.20,
