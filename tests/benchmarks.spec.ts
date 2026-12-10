@@ -29,10 +29,12 @@ test("ordinary deployments show the page without enabling a runner or benchmark 
     /\/releases\/download\/scifact-review-v1\/evidence-desk-scifact-review-v1\.zip$/);
   await expect(reviewer.getByRole("link", { name: "MTEB result (SciFact.json)", exact: true })).toBeVisible();
   await expect(reviewer.getByRole("link", { name: "Pinned SearchProtocol source", exact: true })).toHaveAttribute("href", /\/blob\/[a-f0-9]{40}\//);
-  await expect(page.getByRole("table", { name: "Ranking stage results" })).toContainText("83.42");
+  await expect(page.getByRole("table", { name: "Fresh run: ranking stage results" })).toContainText("83.77");
+  await expect(page.locator('dl[aria-label="Fresh full-retrieval result"]')).toContainText("221 / 270 / 287");
+  await expect(page.locator('dl[aria-label="Historical offline replay result"]')).toContainText("83.42");
   const disclosure = page.getByRole("region", { name: "SciFact retrieval benchmark" }).locator("#benchmark-disclosure");
-  await expect(disclosure).toContainText("83.42 is not an accepted leaderboard entry");
-  await expect(disclosure.getByRole("link", { name: "Read the full disclosure" })).toHaveAttribute("href",
+  await expect(disclosure).toContainText("removed before this fresh run");
+  await expect(disclosure.getByRole("link", { name: "Read the historical replay disclosure" })).toHaveAttribute("href",
     /\/blob\/[a-f0-9]{40}\/benchmarks\/mteb_rehearsal\/submission\/README\.md#prior-inspection-and-limits$/);
   await expect(disclosure.getByRole("link", { name: "MTEB maintainer discussion" })).toHaveAttribute("href",
     "https://github.com/embeddings-benchmark/mteb/discussions/6150#discussioncomment-20243087");
@@ -89,6 +91,7 @@ test("only the rehearsal hostname serves the benchmark at its root", async ({ re
   expect(response.status()).toBe(200);
   const html = await response.text();
   expect(html).toContain("<title>SciFact retrieval benchmark | SmartFAQs Evidence Desk</title>");
+  expect(html).toContain("83.77");
   expect(html).toContain("83.42");
   expect(html).toContain('id="benchmark-disclosure"');
   expect(html).toContain("Benchmark pipeline");
@@ -232,6 +235,7 @@ test("live benchmark needs explicit approval and keeps its score separate from t
   await expect(live.getByRole("status")).toHaveText("Fresh SciFact result verified");
   await expect(live.getByText("80.12", { exact: true })).toBeVisible();
   await expect(live.getByText(/Metered estimate/)).toContainText("$0.042");
-  await expect(page.getByRole("table", { name: "Ranking stage results" })).toContainText("83.42");
+  await expect(page.getByRole("table", { name: "Fresh run: ranking stage results" })).toContainText("83.77");
+  await expect(page.locator('dl[aria-label="Historical offline replay result"]')).toContainText("83.42");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
