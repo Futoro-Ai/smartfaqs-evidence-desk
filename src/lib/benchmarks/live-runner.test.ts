@@ -1,5 +1,5 @@
 import { EventEmitter } from "node:events";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -34,8 +34,8 @@ async function post(body: object, overrides?: Record<string, string>): Promise<R
   return api.POST(new Request(url, { method: "POST", headers: { ...headers, ...overrides }, body: JSON.stringify(body) }));
 }
 
-function get() {
-  return api.GET(new Request(url, { headers: { host } }));
+function get(query = "", overrides?: Record<string, string>) {
+  return api.GET(new Request(url + query, { headers: { host, ...overrides } }));
 }
 
 async function approval() {
@@ -48,11 +48,18 @@ function begin(approvalId: string) {
   return post({ action: "start", approvalId, approved: true });
 }
 
-function saveResult(execution: object, result: object) {
-  const work = spawn.mock.calls[0][1][5] as string;
+function saveResult(execution: object, result: object, withArtifacts = true) {
+  const work = spawn.mock.calls[0][1][4] as string;
   mkdirSync(join(work, "search-1/ranked"), { recursive: true });
   writeFileSync(join(work, "search-1/ranked/execution.json"), JSON.stringify(execution));
   writeFileSync(join(work, "fresh-summary.json"), JSON.stringify(result));
+  if (withArtifacts) {
+    const native = join(work, "mteb-cache/results/EvidenceDesk__scifact-search-live/jev113-uniform-v2");
+    mkdirSync(native, { recursive: true });
+    for (const name of ["SciFact.json", "model_meta.json", "run_settings.jsonl"]) {
+      writeFileSync(join(native, name), '{"fixture":true}\n');
+    }
+  }
 }
 
 beforeEach(async () => {
@@ -60,7 +67,7 @@ beforeEach(async () => {
   Reflect.deleteProperty(globalThis, "evidenceDeskLiveBenchmark");
   vi.stubEnv("VERCEL", undefined);
   vi.stubEnv("VERCEL_ENV", undefined);
-  dir = mkdtempSync(join(tmpdir(), "live-review-"));
+  dir = realpathSync(mkdtempSync(join(tmpdir(), "live-review-")));
   const dataset = join(dir, "data");
   mkdirSync(join(dataset, "qrels"), { recursive: true });
   for (const name of ["corpus.jsonl", "queries.jsonl", "qrels/test.tsv"]) writeFileSync(join(dataset, name), "");
@@ -146,7 +153,12 @@ describe("live benchmark approval", () => {
     const [first, second] = await Promise.all([begin(id), begin(id)]);
     expect([first.status, second.status].sort()).toEqual([200, 409]);
     expect(spawn).toHaveBeenCalledOnce();
-    expect(spawn.mock.calls[0][1].slice(-2)).toEqual(["--live-key-file", keyFile]);
+    const args = spawn.mock.calls[0][1];
+    expect(args.slice(0, 3)).toEqual(["-BP", "-m", "evidence_desk_scifact"]);
+    expect(args.slice(-2)).toEqual(["--approve-cap-usd", "5.00"]);
+    const snapshot = readFileSync(args[3], "utf8");
+    expect(JSON.parse(snapshot).liveKeyFile).toBe(keyFile);
+    expect(snapshot).not.toContain(fakeKey);
     expect(spawn.mock.calls[0][2].env.TYPESAFE_API_KEY).toBeUndefined();
     expect(JSON.stringify(spawn.mock.calls[0])).not.toContain(fakeKey);
     expect((await post({ action: "prepare" })).status).toBe(409);
@@ -200,6 +212,33 @@ describe("live benchmark evidence and stop handling", () => {
       usage: { requests: 6000, inputTokens: 1_000_000, meteredCostUsd: 0.042, unknownUsage: 0 } });
     expect(JSON.stringify(result)).not.toContain(keyFile);
     expect(JSON.stringify(result)).not.toContain(fakeKey);
+  });
+
+  it("serves only named native files from a verified local run", async () => {
+    const { run } = await (await begin(await approval())).json();
+    const query = "?runId=" + run.id + "&artifact=";
+    expect(get(query + "SciFact.json").status).toBe(404);
+    saveResult(receipt, summary);
+    child.emit("close", 0);
+    for (const name of ["SciFact.json", "model_meta.json", "run_settings.jsonl"]) {
+      const download = get(query + name);
+      expect(download.status).toBe(200);
+      expect(download.headers.get("content-disposition")).toBe(`attachment; filename="${name}"`);
+      expect(await download.text()).toBe('{"fixture":true}\n');
+    }
+    expect(get(query + "runner.log").status).toBe(400);
+    expect(get(query + "SciFact.json&artifact=SciFact.json").status).toBe(400);
+    expect(get(query + "SciFact.json", { origin: "https://elsewhere.invalid" }).status).toBe(403);
+    expect(get("?runId=" + fakeId + "&artifact=SciFact.json").status).toBe(404);
+    vi.stubEnv("VERCEL", "1");
+    expect(get(query + "SciFact.json").status).toBe(404);
+  });
+
+  it("withholds the result if the native MTEB files are missing", async () => {
+    await begin(await approval());
+    saveResult(receipt, summary, false);
+    child.emit("close", 0);
+    expect(await get().json()).toMatchObject({ run: { state: "failed", error: "verification_failed" } });
   });
 
   it.each([

@@ -60,7 +60,7 @@ def read_locked_run(root):
     return execution, json.loads(raw), peak
 
 
-def evaluate(data, output, locked_run=None, *, search_model=None):
+def evaluate(data, output, locked_run=None, *, search_model=None, cache=None):
     recipe = load("recipe")
     scope = recipe["dataset"]
     evaluator = recipe["mteb_crosscheck"]
@@ -136,7 +136,7 @@ def evaluate(data, output, locked_run=None, *, search_model=None):
 
         if not isinstance(search_model, SearchProtocol):
             raise TypeError("Expected an MTEB SearchProtocol implementation")
-    res, = mteb.evaluate(search_model if search_model is not None else Replay(), task, cache=None, co2_tracker=False,
+    res, = mteb.evaluate(search_model if search_model is not None else Replay(), task, cache=cache, co2_tracker=False,
                          show_progress_bar=False, raise_error=True).task_results
     score = res.scores["test"][0]
     hits = [round(score["hit_rate_at_" + str(k)] * len(grades)) for k in (1, 5, 10)]

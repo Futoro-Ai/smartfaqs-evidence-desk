@@ -3,7 +3,7 @@
 import { Play, Square } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import {
-  livePlan, liveStages, liveStatusTool, type LiveApproval, type LiveStatus,
+  livePlan, liveStages, liveStatusTool, mtebArtifactNames, type LiveApproval, type LiveStatus,
 } from "@/lib/benchmarks/live-contracts";
 import { startInput } from "@/lib/benchmarks/contracts";
 import { formatNdcg10 } from "@/lib/benchmarks/reference";
@@ -14,7 +14,7 @@ const path = "/benchmarks/live";
 const initial: LiveStatus = { availability: "showcase", plan: livePlan, run: null };
 const statusText = {
   showcase: "Showcase only. The hosted page cannot start a live benchmark.",
-  setup_required: "Run npm run benchmark:setup and start the local reviewer to enable live runs.",
+  setup_required: "Complete local setup and start the reviewer to enable official runs.",
   key_unavailable: "Live runs need a readable JEV key in your private .env.local file.",
   ready: "Ready to review. No JEV requests have been made for this run.",
 };
@@ -113,12 +113,12 @@ export default function LiveBenchmark() {
     <section id="live-runner" className={styles.section} aria-labelledby="live-runner-heading">
       <div className={styles.summary}>
         <div>
-          <h2 id="live-runner-heading">Run full live benchmark</h2>
-          <p>Rebuild rankings for all {plan.queries} SciFact queries with fresh JEV judgments. Separate from the keyless replay.</p>
+          <h2 id="live-runner-heading">Run the official SciFact benchmark</h2>
+          <p>Evaluate all {plan.queries} SciFact queries with fresh JEV judgments. MTEB records the score and settings together.</p>
         </div>
         <button type="button" className={styles.run} disabled={availability !== "ready" || running || pending || !!approval}
           aria-expanded={!!approval} onClick={(event) => { if (event.nativeEvent.isTrusted) void act("prepare"); }}>
-          <Play size={16} aria-hidden="true" /> Run full live benchmark
+          <Play size={16} aria-hidden="true" /> Run the official SciFact benchmark
         </button>
       </div>
       <p className={styles.note} role="status" aria-label="Live benchmark status">
@@ -139,11 +139,17 @@ export default function LiveBenchmark() {
         {" "}A {budget} starting credit should cover one typical run at that rate. Actual usage can vary.
         {" "}The runner starts at most {plan.maxRequestsPerSecond} requests per second and does not retry. Its cap is not a billing guarantee.
       </p>
+      <details id="official-local-setup" className={styles.setup}>
+        <summary>Local benchmark setup</summary>
+        <p>From a local Evidence Desk checkout on macOS or Linux, run:</p>
+        <pre><code>{"npm ci\nnpm run benchmark:setup -- --official-only\nnpm run benchmark:reviewer"}</code></pre>
+        <p>Open the local benchmark address shown by the launcher. Follow the key instructions below before approving a run. The hosted page does not accept keys.</p>
+      </details>
       <div id="jev-key" className={styles.setup}>
         <h3>Get a JEV API key</h3>
         <p>Visit <a href="https://typesafe.ai/" target="_blank" rel="noreferrer">TypeSafe</a> and create your own key in the <a href="https://console.typesafe.ai/keys" target="_blank" rel="noreferrer">API console</a>. If your account uses prepaid billing, <a href="https://help.typesafe.ai/articles/7771619341">add credits</a> before a paid run.</p>
-        <p>After <a href="#local-runner">local setup</a>, enter the key once as <code>TYPESAFE_API_KEY</code> in the generated <code>.env.local</code>. Leave it blank for keyless replay. Never put the key into Git, Vercel, a browser field, or an agent prompt.</p>
-        <p>Adding a key does not start a paid run. On the local page, select <strong>Run full live benchmark</strong> to review the plan. Only <strong>Approve and start</strong> sends requests to TypeSafe. The fresh score can differ from 83.42.</p>
+        <p>After local setup, enter the key once as <code>TYPESAFE_API_KEY</code> in the generated <code>.env.local</code>. Leave it blank for keyless replay. Never put the key into Git, Vercel, a browser field, or an agent prompt.</p>
+        <p>Adding a key does not start a paid run. Select <strong>Run the official SciFact benchmark</strong> to review the plan. Only <strong>Approve and start</strong> sends requests to TypeSafe. A fresh score may differ from the recorded result.</p>
         <p>Local MCP and WebMCP can read the plan, progress, and result via <code>{liveStatusTool.name}</code>. They cannot approve or start a paid run.</p>
       </div>
       {approval && (
@@ -174,6 +180,14 @@ export default function LiveBenchmark() {
           <div><dt>Hit@1 / 5 / 10</dt><dd>{run.result.score.hits.join(" / ")}</dd></div>
           <div><dt>Elapsed time</dt><dd>{run.elapsedSeconds}s</dd></div>
         </dl>
+      )}
+      {run?.state === "completed" && run.result && (
+        <ul className={styles.artifacts} aria-label="Native MTEB files">
+          {mtebArtifactNames.map((name) => (
+            <li key={name}><a className={styles.textLink} download={name}
+              href={path + "?" + new URLSearchParams({ runId: run.id, artifact: name })}>{name}</a></li>
+          ))}
+        </ul>
       )}
       {run?.usage && <p className={styles.note}>
         {run.usage.requests.toLocaleString("en-US")} requests, {run.usage.settled.toLocaleString("en-US")} settled,

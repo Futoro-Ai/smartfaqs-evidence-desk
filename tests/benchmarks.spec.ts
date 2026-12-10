@@ -67,8 +67,12 @@ test("ordinary deployments show the page without enabling a runner or benchmark 
   await expect(search.getByText("TYPESAFE_API_KEY", { exact: true })).toBeVisible();
   await expect(page.locator("#local-runner").getByRole("status")).toHaveText("Start the local reviewer runner to enable replay.");
   await expect(page.getByRole("button", { name: "Run offline replay" })).toBeDisabled();
-  const live = page.getByRole("region", { name: "Run full live benchmark", exact: true });
-  await expect(live.getByRole("button", { name: "Run full live benchmark", exact: true })).toBeDisabled();
+  const live = page.getByRole("region", { name: "Run the official SciFact benchmark", exact: true });
+  await expect(live.getByRole("button", { name: "Run the official SciFact benchmark", exact: true })).toBeDisabled();
+  await expect(page.getByRole("link", { name: "Run the official benchmark locally" })).toHaveAttribute("href", "#live-runner");
+  await live.getByText("Local benchmark setup", { exact: true }).click();
+  await expect(live.getByText("npm run benchmark:setup -- --official-only", { exact: false })).toBeVisible();
+  await expect(live.getByRole("list", { name: "Native MTEB files" })).toHaveCount(0);
   const keySetup = live.locator("#jev-key");
   await expect(keySetup.getByRole("link", { name: "TypeSafe", exact: true })).toHaveAttribute("href", "https://typesafe.ai/");
   await expect(keySetup.getByRole("link", { name: "API console", exact: true })).toHaveAttribute("href", "https://console.typesafe.ai/keys");
@@ -84,6 +88,7 @@ test("ordinary deployments show the page without enabling a runner or benchmark 
   expect(await page.evaluate(() => Object.keys(window.__evidenceDeskTools))).not.toContain("search_scifact");
   expect(await page.evaluate(() => Object.keys(window.__evidenceDeskTools))).not.toContain("get_scifact_live_benchmark");
   expect((await request.post("/benchmarks/live", { data: { action: "prepare" } })).status()).toBe(404);
+  expect((await request.get("/benchmarks/live?runId=00000000-0000-4000-8000-000000000000&artifact=SciFact.json")).status()).toBe(404);
   expect((await request.post("/benchmarks/search", { data: { query: "cognition" } })).status()).toBe(404);
   expect((await request.post("/benchmarks/search", { data: { query: "cognition", rerank: true } })).status()).toBe(404);
   expect((await request.post("/mcp/scifact")).status()).toBe(404);
@@ -217,8 +222,8 @@ test("live benchmark needs explicit approval and keeps its score separate from t
     return route.fulfill({ json: { availability: "ready", plan: livePlan, run } });
   });
   await page.goto("/benchmarks");
-  const live = page.getByRole("region", { name: "Run full live benchmark", exact: true });
-  await live.getByRole("button", { name: "Run full live benchmark", exact: true }).click();
+  const live = page.getByRole("region", { name: "Run the official SciFact benchmark", exact: true });
+  await live.getByRole("button", { name: "Run the official SciFact benchmark", exact: true }).click();
   const approval = live.getByRole("group", { name: "Approve this paid run" });
   await expect(approval).toBeVisible();
   await expect(approval.getByText(/Estimated cost: \$2\.31/)).toBeVisible();
@@ -240,6 +245,11 @@ test("live benchmark needs explicit approval and keeps its score separate from t
   phase = "completed";
   await expect(live.getByRole("status")).toHaveText("Fresh SciFact result verified");
   await expect(live.getByText("80.12", { exact: true })).toBeVisible();
+  const artifacts = live.getByRole("list", { name: "Native MTEB files" });
+  for (const name of ["SciFact.json", "model_meta.json", "run_settings.jsonl"]) {
+    await expect(artifacts.getByRole("link", { name })).toHaveAttribute("href",
+      new RegExp("^/benchmarks/live\\?runId=[a-f0-9-]+&artifact=" + name.replace(".", "\\.") + "$"));
+  }
   await expect(live.getByText(/Metered estimate/)).toContainText("$0.042");
   await expect(page.getByRole("table", { name: "Fresh run: ranking stage results" })).toContainText("83.77");
   await expect(page.locator('dl[aria-label="Historical offline replay result"]')).toContainText("83.42");

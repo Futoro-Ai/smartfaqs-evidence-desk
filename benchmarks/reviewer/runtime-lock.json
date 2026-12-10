@@ -1,0 +1,28 @@
+{
+  "recipe_revision": "jev113-uniform-v2",
+  "evaluated_source": "7083d7cd2c71a22d855e87e4a7ef2e90e71aa3c6",
+  "evaluator_change": "Allow MTEB's native result cache; no retrieval or ranking inputs changed.",
+  "files": {
+    "package.json": "dddfec2471d9e72cf80772911cc478329af6a2c75dbd874d57860548b5c6fd50",
+    "scripts/benchmarks/scifact-lib.mts": "3e23f722a344c6772eced70002006658649dce026941f53f692f517f01048b83",
+    "scripts/benchmarks/candidate-analysis-lib.mts": "a60cb327789f2e45d91bce37bb3af4666056203fe8b57cda777f027ae24af657",
+    "src/lib/evidence/ranking.ts": "f5eec2077057f91bd3b676f20dcc8d09ee1e8e87dd257a90f8e5f9cbbd651cf8",
+    "benchmarks/mteb_rehearsal/scifact_regenerate.mjs": "c0214da93890681ee1e4f78af9e28245729545786bdd5e309716b4f45068c4ec",
+    "benchmarks/mteb_rehearsal/scifact_mteb.py": "f875e37be32232d1a72457325ebae43f617b8c5ca78f14a0b7469f137f1ee227",
+    "benchmarks/mteb_rehearsal/scifact_replay.py": "63d844506d9814faead8a2b7b836c9e54e1a14a9e22224f2aee64b2827168f9b",
+    "benchmarks/mteb_rehearsal/scifact_search_protocol.py": "7ac65f68fcf5856d94fc80a15aa08a08a1fff0e4c63fa81961f75aa3c8c95abb",
+    "benchmarks/mteb_rehearsal/scifact_mteb_loader.py": "53a0835472e4a71959bc9a23dcafe0d0233f88a3ad1d7f405dfabc846b9d51fe",
+    "benchmarks/mteb_rehearsal/scifact_search.mjs": "91d3cb0f77517a435d133e4a2cb12648ed46eab3bbcb93e5a98d191b27bce72b",
+    "benchmarks/mteb_rehearsal/scifact_receipt_replay.mjs": "2e67455a550477f5fa76dd7f2290f09d1825f00467673249f6105120dbe4c1b0",
+    "benchmarks/mteb_rehearsal/scifact_dry_run.mjs": "2a9011b0c4a5e2bcbc4b73f68ab54aaa3686cf643b129faab57c8d670a762cad",
+    "benchmarks/mteb_rehearsal/scifact_live.mjs": "34945710a850bf09d6158a91128fdb8076e7ae7fdf034d85799072a0e4678b08",
+    "benchmarks/mteb_rehearsal/scifact_live_key.mjs": "0e3330b5f0968f331a56a145caa0a3efd02c1279385e9492249ce48a35937835",
+    "benchmarks/mteb_rehearsal/scifact_progress.mjs": "d96736ab1397ed5c54f58c97b6df68184adf54db06de7479fcadfc3aa469b653",
+    "benchmarks/mteb_rehearsal/scifact_progress.py": "f6c61a2873e702612f7ccff871d5a886de0e65094d9fe578cbd0775d3a5067d0",
+    "benchmarks/mteb_rehearsal/scifact-live-limits.json": "44d6a03c511a8ff06581786f415f0efe02934a6d91d4239faeffb43dd16dbd95",
+    "benchmarks/mteb_rehearsal/semantic-worker.py": "da75e613cb50cd8aa01914d20e3c1b8ab9f68f95db5eb4813b5820a7ac12732d",
+    "benchmarks/mteb_rehearsal/semantic-model.v1.json": "c856705d4df76606fee839c92408828d219e57505861b660060b528f67aebfdb",
+    "benchmarks/mteb_rehearsal/scifact300/recipe.json": "f3ee4117f546d669888c50a1256189e6d8f3133bf053fe6476851ffb67891f10",
+    "benchmarks/mteb_rehearsal/semantic-requirements.lock.txt": "716941d0f64bd164a73e6979ee87c351a1f8fe24fa586a3b79cce4f3b0d4d5c2"
+  }
+}

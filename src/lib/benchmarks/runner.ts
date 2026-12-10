@@ -1,10 +1,11 @@
 import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { closeSync, mkdirSync, openSync, readFileSync, realpathSync, statSync } from "node:fs";
+import { closeSync, mkdirSync, openSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
 import { isAbsolute, join, relative } from "node:path";
 import { z } from "zod";
 
 import { stageScoreSchema, stages, type ReplayRun, type ReplayStatus, type StageCounts } from "./contracts";
+import { livePlan } from "./live-contracts";
 
 const maxRuntime = 30 * 60_000;
 const verificationSchema = z.object({
@@ -95,9 +96,14 @@ export function launchReviewer(config: ReviewerConfig, dir: string, mode:
     const grouped = process.platform !== "win32";
     const live = "liveKeyFile" in mode;
     const work = join(dir, live ? "live" : "replay");
-    const transport = live ? ["--live-key-file", mode.liveKeyFile] : ["--receipts", mode.receipts];
-    const child = spawn(config.mtebPython, ["-B", join(process.cwd(), "benchmarks/mteb_rehearsal/scifact_search_protocol.py"),
-      config.dataset, config.model, config.bgePython, work, "--node", process.execPath, ...transport], {
+    const snapshot = join(dir, "reviewer.json");
+    if (live) writeFileSync(snapshot, JSON.stringify({ ...config, liveKeyFile: mode.liveKeyFile }), { flag: "wx", mode: 0o600 });
+    const args = live
+      ? ["-BP", "-m", "evidence_desk_scifact", snapshot, work, "--node", process.execPath,
+          "--approve-cap-usd", livePlan.budgetUsd.toFixed(2)]
+      : ["-B", join(process.cwd(), "benchmarks/mteb_rehearsal/scifact_search_protocol.py"),
+          config.dataset, config.model, config.bgePython, work, "--node", process.execPath, "--receipts", mode.receipts];
+    const child = spawn(config.mtebPython, args, {
       cwd: process.cwd(), stdio: ["ignore", log, log], detached: grouped,
       env: { NODE_ENV: "production", PATH: process.env.PATH, HOME: dir, TMPDIR: dir,
         HF_HUB_OFFLINE: "1", HF_DATASETS_OFFLINE: "1", HF_HUB_DISABLE_TELEMETRY: "1", TRANSFORMERS_OFFLINE: "1",
