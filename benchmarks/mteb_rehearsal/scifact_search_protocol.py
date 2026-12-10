@@ -19,6 +19,10 @@ EXPECTED_RANKINGS = "0e87dc3c7aba6bbfdb6d1a26b743403c89bbb855d47c9fe9861570ee221
 EXPECTED_POOLS = "4da669e6b718ee4fb4c3c3ef59b98b6c923dcb3daa75c3c85d55b4f851d56ce9"
 
 
+def scifact_revision(mode):
+    return "jev113-recipe-v1" if mode == "receipts" else "jev113-uniform-v2"
+
+
 class EvidenceDeskSearch:
     """Build rankings from MTEB rows. Receipt mode never imports the live transport."""
 
@@ -37,16 +41,23 @@ class EvidenceDeskSearch:
         self.corpus = None
         self.searches = 0
         self.last_run = None
+        self._mteb_model_meta = None
 
     @property
     def mteb_model_meta(self):
+        if self._mteb_model_meta is not None:
+            return self._mteb_model_meta
         from mteb.models import ModelMeta
 
         suffix = "offline-receipts" if self.mode == "receipts" else self.mode
         return ModelMeta.create_empty().model_copy(update={
             "name": f"EvidenceDesk/scifact-search-{suffix}",
-            "revision": "jev113-recipe-v1",
+            "revision": scifact_revision(self.mode),
         })
+
+    @mteb_model_meta.setter
+    def mteb_model_meta(self, meta):
+        self._mteb_model_meta = meta
 
     def index(self, corpus, **_):
         if self.corpus is not None:
@@ -65,8 +76,8 @@ class EvidenceDeskSearch:
             raise ValueError("Index the corpus first; full retrieval does not accept candidate pools")
         if not isinstance(top_k, int) or top_k < 1:
             raise ValueError("top_k must be a positive integer")
-        if self.mode != "receipts" and self.searches:
-            raise ValueError("Only one benchmark search is allowed per explicit run")
+        if self.mode == "live" and self.searches:
+            raise ValueError("Only one benchmark search is allowed per explicit live run")
         rows = [{"_id": row["id"], "text": row["text"]} for row in queries]
         if not 1 <= len(rows) <= 300 or len({row["_id"] for row in rows}) != len(rows):
             raise ValueError("Expected one SciFact batch of up to 300 unique queries")

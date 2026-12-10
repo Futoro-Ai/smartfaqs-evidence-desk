@@ -45,7 +45,11 @@ function pack(units, representations) {
   return groups;
 }
 
-export function* prepareQuery(id, query, row, corpus) {
+export function prepareHistoricalQuery(id, query, row, corpus) {
+  return prepareQuery(id, query, row, corpus, pilot.has(id));
+}
+
+export function* prepareQuery(id, query, row, corpus, historicalUnion = false) {
   const instructions = stage => recipe.protocol[stage].instruction;
   const criteria = stage => recipe.protocol[stage].criteria;
   const key = doc => "p_" + hash(opaqueId + ":" + ref(doc)).slice(0, 16);
@@ -90,7 +94,7 @@ export function* prepareQuery(id, query, row, corpus) {
   const source = sourceFallback ? [...baseline] : sorted(baseline.slice(0, 20), grades).concat(baseline.slice(20));
   const shortlist = source.slice(0, 10);
   const byKey = new Map();
-  for (const list of pilot.has(id) ? [baseline.slice(0, 10), shortlist] : [shortlist]) {
+  for (const list of historicalUnion ? [baseline.slice(0, 10), shortlist] : [shortlist]) {
     for (const [i, doc] of list.entries()) for (const other of list.slice(i + 1)) {
       const [a, b] = key(doc) < key(other) ? [doc, other] : [other, doc];
       const pairKey = "pair_" + hash([opaqueId, key(a), key(b)].join(":")).slice(0, 16);
@@ -98,6 +102,7 @@ export function* prepareQuery(id, query, row, corpus) {
     }
   }
   const pairs = [...byKey.values()].sort((a, b) => a.pairKey.localeCompare(b.pairKey));
+  if (!historicalUnion) assert.equal(pairs.length, 45);
   const pairBody = (units, reverse) => body(query, units.map(({a, b, pairKey}) => [pairKey, {
     type: "choice", instructions: { question: instructions("pairwise"), passage_a: text(reverse ? b : a), passage_b: text(reverse ? a : b) },
     criteria: criteria("pairwise"),
@@ -154,7 +159,7 @@ function schedule(tokens, latencyMs, slots = 16, cap = 90000) {
   return (now + latencyMs) / 1000;
 }
 
-export function inputs(dataset) {
+export function inputs(dataset, prepare = prepareQuery) {
 const loadDataset = name => pinned(join(dataset, name), recipe.dataset.file_sha256[name]).trimEnd().split("\n").map(line => JSON.parse(line));
 const corpus = new Map(loadDataset("corpus.jsonl").map(doc => [doc._id, [doc.title.trim(), doc.title.trim(), doc.text].join("\n")]));
 const claims = new Map(loadDataset("queries.jsonl").map(doc => [doc._id, doc.text]));
@@ -162,11 +167,11 @@ const judgments = JSON.parse(pinned(fixture("judgments.json"), recipe.retained_i
 assert.equal(corpus.size, recipe.dataset.corpus_documents);
 assert.equal(Object.keys(judgments).length, recipe.dataset.queries);
 assert(Object.keys(judgments).every(id => claims.has(id)));
-return Object.entries(judgments).map(([id, row]) => [id, prepareQuery(id, claims.get(id), row, corpus)]);
+return Object.entries(judgments).map(([id, row]) => [id, prepare(id, claims.get(id), row, corpus)]);
 }
 
 function dryRun(dataset, output) {
-const rows = Object.fromEntries(inputs(dataset).map(([id, gen]) => {
+const rows = Object.fromEntries(inputs(dataset, prepareHistoricalQuery).map(([id, gen]) => {
   let step;
   do step = gen.next(); while (!step.done);
   const { jobs, digests, pairwise_fallback } = step.value;

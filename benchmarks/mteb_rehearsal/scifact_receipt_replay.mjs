@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { prepareQuery } from "./scifact_dry_run.mjs";
+import { prepareHistoricalQuery } from "./scifact_dry_run.mjs";
 import { reportProgress } from "./scifact_progress.mjs";
 
 const stages = ["full_text", "source_grade", "pairwise"];
@@ -139,7 +139,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   assert.equal(ids.size, 300);
   const pools = Object.fromEntries([...ids].map(id => [id, allPools[id]]));
   assert.equal(sha(JSON.stringify(pools) + "\n"), poolsSha256, "Regenerated test pools differ from the archive");
-  const queue = Object.entries(pools).map(([id, pool]) => [id, prepareQuery(id, claims.get(id), { pool }, corpus)]);
+  const queue = Object.entries(pools).map(([id, pool]) => [id, prepareHistoricalQuery(id, claims.get(id), { pool }, corpus)]);
   replayReceipts(queue, archive, output, {
     all_pools_sha256: lock.pools_sha256, regenerated_test_pools_sha256: poolsSha256,
   });
