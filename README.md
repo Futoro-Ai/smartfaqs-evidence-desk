@@ -9,9 +9,10 @@ catalog used by the page, WebMCP, and MCP endpoint.
 
 **Live application:** [smartfaqs-evidence-desk.vercel.app](https://smartfaqs-evidence-desk.vercel.app/)
 
-**Benchmark reviewers:** [Open the SciFact benchmark site](https://smarfaqs-ai-mteb-rehearsal.vercel.app/) for the results, ranking pipeline, and local replay setup.
+**Project:** [LuigiFischer.me/EvidenceDesk](https://luigifischer.me/EvidenceDesk) traces the path from document chat to SciFact retrieval.
+**Benchmark reviewers:** [Open the SciFact scorecard](https://evidencedesk.luigifischer.me/benchmarks) for results and local reproduction instructions.
 
-The [SciFact search workspace](https://smarfaqs-ai-mteb-rehearsal.vercel.app/#search-scifact)
+The [SciFact search workspace](https://evidencedesk.luigifischer.me/benchmarks#search-scifact)
 includes a saved example and manual, MCP, and WebMCP setup instructions.
 Interactive BM25 search and optional JEV reranking run only on a local
 installation configured with the reviewer's own key. The hosted page cannot
@@ -109,15 +110,24 @@ credential access. See [MCP Endpoint Guide](docs/MCP.md) for examples.
 
 ## SciFact Results and Local Replay
 
-The [benchmark homepage](https://smarfaqs-ai-mteb-rehearsal.vercel.app/)
-shows the **83.77 nDCG@10** fresh full-retrieval result on all **300 SciFact
-queries**, with one pairwise rule for every query. It has not been submitted
-to MTEB. The public test set was inspected during development.
+Evidence Desk retrieves from 5,183 public abstracts with BM25F and BGE, fuses
+the lists into 100 candidates, then applies JEV 1.13 full-abstract scoring,
+source grading on the top 20, and pairwise ordering within the final ten.
+The [benchmark scorecard](https://evidencedesk.luigifischer.me/benchmarks)
+and the local replay report different runs by design.
 
-The separate **83.42** historical replay verifies **5,940** recorded request
-hashes and is the result reproduced by the offline replay button and its
-existing reviewer package. The evidence review demo's **Benchmarks** link
-opens the same benchmark view.
+| SciFact run (300 claims) | nDCG@10 (0–100) | Hit@1 / 5 / 10 | What was run |
+| --- | ---: | --- | --- |
+| Historical saved-pool replay | 83.42 | 219 / 271 / 286 | Keyless replay: 5,940 archived request hashes verified; no new JEV calls. |
+| Fresh uniform full retrieval | **83.77** | 221 / 270 / 287 | Rebuilt candidate pools from the corpus; 5,882 fresh JEV requests. Source of the stage and tournament analysis. |
+| Fresh MTEB native-cache run | **83.51** | 220 / 268 / 287 | Separate full retrieval; 5,892 fresh requests. MTEB recorded the native result, model metadata, and run settings. |
+
+Both fresh runs retrieved an annotated abstract in the top 100 for 294/300
+claims (98.0%). Neither score is an awarded leaderboard rank. Public test
+claims, labels, and errors informed the design; the two fresh runs used the
+same frozen rule for every claim and did not provide labels to the ranker.
+The offline replay button reproduces **83.42**, not either fresh run. A live
+rerun uses new provider judgments and need not return the identical score.
 
 On macOS or Linux, follow the [reviewer quickstart](docs/BENCHMARKS.md#set-up-the-local-reviewer)
 from an installed checkout. Setup prepares the pinned dataset, model, Python
