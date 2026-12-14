@@ -10,6 +10,10 @@ catalog used by the page, WebMCP, and MCP endpoint.
 **Live application:** [smartfaqs-evidence-desk.vercel.app](https://smartfaqs-evidence-desk.vercel.app/)
 
 **Project:** [LuigiFischer.me/EvidenceDesk](https://luigifischer.me/EvidenceDesk) traces the path from document chat to SciFact retrieval.
+
+**Working paper 0.14:** [Finding the Paper Is Not Ranking It First](https://luigifischer.me/EvidenceDesk#paper)
+([PDF](docs/research/Evidence-Desk-SciFact-Draft-0.14.pdf) · [Markdown](docs/research/Evidence-Desk-SciFact-Draft-0.14.md))
+
 **Benchmark reviewers:** [Open the SciFact scorecard](https://evidencedesk.luigifischer.me/benchmarks) for results and local reproduction instructions.
 
 The [SciFact search workspace](https://evidencedesk.luigifischer.me/benchmarks#search-scifact)
